@@ -4,6 +4,7 @@
 //   - un secret nommé TOKEN (la clé secrète saisie dans App Hike).
 // PUT /backup : enregistre la sauvegarde (la dernière + les 10 précédentes).
 // GET /backup : renvoie la dernière sauvegarde.
+// PUT /model : publie le modèle de prédiction TSS (clé TOKEN). GET /model?k=<clé de lecture> : le lit (lecture seule, pour AppGR).
 // /icu/api/v1/... : relais vers l'API Intervals.icu (même clé TOKEN ; identifiants Intervals.icu dans l'en-tête X-Icu-Auth).
 const KEEP = 10;
 const CORS = {
@@ -36,6 +37,30 @@ export default {
         body: req.method === "PUT" ? await req.text() : undefined,
       });
       return new Response(await r.text(), { status: r.status, headers: { ...CORS, "Content-Type": r.headers.get("Content-Type") || "application/json" } });
+    }
+    if (url.pathname === "/model") {
+      if (!env.BK || !env.TOKEN) return json({ error: "Worker mal configuré : liaison KV « BK » ou secret « TOKEN » manquant" }, 500);
+      if (req.method === "GET") {
+        const k = url.searchParams.get("k") || "";
+        const v = await env.BK.get("model");
+        if (!v) return json({ error: "aucun modèle publié" }, 404);
+        let o;
+        try { o = JSON.parse(v); } catch { return json({ error: "modèle illisible" }, 500); }
+        if (!k || !o.rk || !same(k, o.rk)) return json({ error: "clé de lecture refusée" }, 401);
+        delete o.rk;
+        return new Response(JSON.stringify(o), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+      }
+      if (req.method === "PUT") {
+        if (!same(req.headers.get("Authorization") || "", "Bearer " + env.TOKEN)) return json({ error: "unauthorized" }, 401);
+        const t = await req.text();
+        if (t.length > 200e3) return json({ error: "too large" }, 413);
+        let o;
+        try { o = JSON.parse(t); } catch { return json({ error: "invalid json" }, 400); }
+        if (o.app !== "apphike-tss-model" || typeof o.rk !== "string" || o.rk.length < 16) return json({ error: "invalid model" }, 400);
+        await env.BK.put("model", t);
+        return json({ ok: true, at: new Date().toISOString() });
+      }
+      return json({ error: "method not allowed" }, 405);
     }
     if (url.pathname !== "/backup") return json({ error: "not found" }, 404);
     if (!env.BK || !env.TOKEN) return json({ error: "Worker mal configuré : liaison KV « BK » ou secret « TOKEN » manquant" }, 500);
