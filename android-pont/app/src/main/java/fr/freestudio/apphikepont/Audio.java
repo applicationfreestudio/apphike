@@ -27,11 +27,11 @@ import java.util.List;
  */
 @SuppressLint("MissingPermission")
 class Audio {
-    final Context ctx; final CloneServer.Host lst; final Handler h = new Handler(Looper.getMainLooper());
+    final Context ctx; final Emu.Host lst; final Handler h = new Handler(Looper.getMainLooper());
     final SharedPreferences sp; final BluetoothAdapter ad;
     BluetoothA2dp a2dp; String error = ""; long lastTry = 0; boolean on;
 
-    Audio(Context c, CloneServer.Host l) {
+    Audio(Context c, Emu.Host l) {
         ctx = c; lst = l; sp = c.getSharedPreferences("audio", Context.MODE_PRIVATE);
         BluetoothManager m = c.getSystemService(BluetoothManager.class);
         ad = m == null ? null : m.getAdapter();

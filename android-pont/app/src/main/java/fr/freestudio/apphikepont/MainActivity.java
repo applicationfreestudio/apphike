@@ -82,9 +82,14 @@ public class MainActivity extends Activity {
                 else if (s != null && s.watch != null) s.watch.stop();
             });
         }
-        @JavascriptInterface public void cloneAdd(String id) { h.post(() -> { PontService s = PontService.instance; if (s != null && s.watch != null) s.watch.add(id); }); }
-        @JavascriptInterface public void cloneDel(String id) { h.post(() -> { PontService s = PontService.instance; if (s != null && s.watch != null) s.watch.del(id); }); }
-        @JavascriptInterface public void cloneForget(String id) { h.post(() -> { PontService s = PontService.instance; if (s != null && s.watch != null) s.watch.forget(id); }); }
+        @JavascriptInterface public void emuSet(String json) {
+            h.post(() -> {
+                PontService s = PontService.instance;
+                if (s != null && s.watch != null) s.watch.setCfg(json);
+                else getSharedPreferences("emu", MODE_PRIVATE).edit().putString("cfg", json).apply();
+            });
+        }
+        @JavascriptInterface public String emuCfg() { return getSharedPreferences("emu", MODE_PRIVATE).getString("cfg", Emu.DEF); }
         @JavascriptInterface public void copy(String text) {
             h.post(() -> {
                 ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("journal", text));

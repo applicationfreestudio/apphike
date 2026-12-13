@@ -44,7 +44,7 @@ import java.util.UUID;
 class Ble {
     interface Out { void reply(int rq, Object value, String errName, String errMsg); void event(JSONObject e); }
     interface Host { boolean btAllowed(); void log(String s); void changed();
-        /** device connected and its services discovered (for the clone server) */ void ready(String id, BluetoothGatt g);
+        /** device connected and its services discovered (for the diffusion) */ void ready(String id, BluetoothGatt g);
         /** notification received from a device */ void value(String id, UUID s, UUID c, byte[] v);
         /** device link lost */ void gone(String id); }
 
@@ -299,7 +299,7 @@ class Ble {
                     int rq = connRq; connRq = -1;
                     host.log("connecté : " + nameOf(id));
                     host.changed();
-                    try { host.ready(id, gatt); } catch (Exception e) { host.log("clonage : " + e.getMessage()); }
+                    try { host.ready(id, gatt); } catch (Exception e) { host.log("diffusion : " + e.getMessage()); }
                     try {
                         JSONArray a = new JSONArray();
                         for (BluetoothGattService s : gatt.getServices()) {
@@ -398,7 +398,7 @@ class Ble {
         c.lost(0, null);
     }
 
-    /** Notifications a clone needs: kept on even if the page unsubscribes. */
+    /** Notifications the diffusion needs: kept on even if the page unsubscribes. */
     final Map<String, Set<UUID>> pinned = new HashMap<>();
 
     void op(int rq, String id, String kind, String s, String ch, String hx, boolean flag) {
@@ -413,7 +413,7 @@ class Ble {
         c.pump();
     }
 
-    /** Operation asked by the clone server (read, or notify on/off); cb gets the value, or null on failure. */
+    /** Operation asked by the diffusion (read, or notify on/off); cb gets the value, or null on failure. */
     void internal(String id, String kind, UUID s, UUID ch, boolean flag, java.util.function.Consumer<byte[]> cb) {
         Conn c = conns.get(id);
         if (c == null || !c.connected) { if (cb != null) cb.accept(null); return; }

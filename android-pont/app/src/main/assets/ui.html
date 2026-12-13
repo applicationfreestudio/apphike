@@ -50,6 +50,8 @@ input[type=number]{width:90px;text-align:center}input[type=text]{width:100%}
 #aul button.dc{background:none;border:1px solid var(--st);color:var(--st);padding:6px 9px;font-size:.82rem}#aul button.cn{background:none;border:1px solid var(--a);color:var(--a);padding:6px 9px;font-size:.82rem}
 #aul .ck{flex:none;position:relative;width:42px;height:24px;border-radius:12px;background:var(--ln);border:0;padding:0;margin:0}#aul .ck::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s}#aul .ck[aria-pressed="true"]{background:var(--a)}#aul .ck[aria-pressed="true"]::after{transform:translateX(18px)}
 #abi.on{color:var(--ok)}
+.pr{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.pr button{margin:0;padding:8px 6px;font-size:.85rem;background:none;color:var(--a);border:1.5px solid var(--ln)}.pr button.on{border-color:var(--a);background:var(--a);color:#fff}
+.sv{margin-top:12px;border:1px solid var(--ln);border-radius:10px;padding:8px 10px;background:var(--bg)}.svh{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:.85rem;color:var(--mu)}.svh b{flex-basis:100%;color:var(--tx);font-size:.95rem}.svh label{display:flex;align-items:center;gap:5px}.svh input{width:17px;height:17px;accent-color:var(--a)}.svf.off{opacity:.45}
 .tip{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--ln);font-size:.85rem}
 #splash{display:none}
 body.splash>*:not(#splash){display:none!important}
@@ -90,14 +92,53 @@ pre{margin:10px 0 0;max-height:46vh;overflow:auto;background:var(--bg);border:1p
 
 <details class="card" id="srv">
 <summary class="h2i srvs"><svg id="sbt" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 7.5 17 17l-5 5V2l5 5L6.5 16.5"/></svg><span style="flex:1">Serveur Bluetooth de données</span></summary>
-<button type="button" class="tog" id="wtog" aria-pressed="false"><span>Diffuser les appareils clonés</span><span class="sw"></span></button>
+<button type="button" class="tog" id="wtog" aria-pressed="false"><span>Diffuser vers la montre</span><span class="sw"></span></button>
 <div class="st"><span class="dot" id="wdot"></span><span id="wtxt">—</span></div>
 <div class="kv" id="wkv"></div>
-<div class="h3">Appareils clonés</div>
-<div id="cll" class="dl"></div>
-<div class="h3">Ajouter un clonage</div>
-<div id="cla" class="dl"></div>
-<div class="tip">Le clone reprend tel quel l’appareil choisi (mêmes services, mêmes données, octet pour octet) : la montre le voit comme l’appareil d’origine. Données seulement : ce que la montre écrit n’est pas transmis. Un appareil apparaît ici dès qu’App Hike l’a connecté une fois ; son clone démarre quand il est connecté.</div>
+<div class="h3">Type d’appareil annoncé</div>
+<div class="pr" id="epr"></div>
+<div class="fl"><span>Nom</span><input type="text" id="enm" maxlength="26" style="width:58%"></div>
+<div class="fl"><span>Nom placé dans<small>paquet principal ou réponse au scan</small></span><select id="enp"><option value="r">réponse scan</option><option value="p">principal</option></select></div>
+<label class="ck"><input type="checkbox" id="esep"><span>Annonces séparées<small>un appareil par service annoncé, même nom</small></span></label>
+
+<div class="sv"><div class="svh"><b>Cardio · 0x180D</b><label><input type="checkbox" data-k="hr.s"> déclaré</label><label><input type="checkbox" data-k="hr.a"> annoncé</label></div>
+<div class="svf" data-g="hr">
+<div class="fl"><span>Format FC</span><select data-k="hr.f16" data-t="b"><option value="0">8 bits</option><option value="1">16 bits</option></select></div>
+<label class="ck"><input type="checkbox" data-k="hr.contact"><span>Contact du capteur</span></label>
+<label class="ck"><input type="checkbox" data-k="hr.rr"><span>Intervalles RR<small>si la ceinture les fournit</small></span></label>
+<label class="ck"><input type="checkbox" data-k="hr.ee"><span>Énergie dépensée<small>si la ceinture la fournit ; ajoute 0x2A39</small></span></label>
+<div class="fl"><span>Position 0x2A38</span><select data-k="hr.loc" data-t="n"><option value="0">absente</option><option value="1">torse</option><option value="2">poignet</option></select></div>
+<div class="fl"><span>Envoi</span><select data-k="hr.per" data-t="n"><option value="0">à chaque mesure</option><option value="1000">toutes les 1 s</option><option value="2000">toutes les 2 s</option></select></div>
+</div></div>
+
+<div class="sv"><div class="svh"><b>Tapis FTMS · 0x1826</b><label><input type="checkbox" data-k="ft.s"> déclaré</label><label><input type="checkbox" data-k="ft.a"> annoncé</label><label><input type="checkbox" data-k="ft.d"> données FTMS</label></div>
+<div class="svf" data-g="ft">
+<label class="ck"><input type="checkbox" checked disabled><span>Vitesse</span></label>
+<label class="ck"><input type="checkbox" data-k="ft.dist"><span>Distance totale</span></label>
+<label class="ck"><input type="checkbox" data-k="ft.inc"><span>Inclinaison<small>ajoute la plage 0x2AD5</small></span></label>
+<label class="ck"><input type="checkbox" data-k="ft.dp"><span>D+ cumulé</span></label>
+<div class="fl"><span>Unité du D+</span><select data-k="ft.dpu" data-t="n"><option value="10">0,1 m</option><option value="1">1 m</option></select></div>
+<label class="ck"><input type="checkbox" data-k="ft.hr"><span>Fréquence cardiaque</span></label>
+<label class="ck"><input type="checkbox" data-k="ft.te"><span>Temps écoulé</span></label>
+<label class="ck"><input type="checkbox" data-k="ft.cp"><span>Point de contrôle 0x2AD9<small>répond « succès », ne pilote pas le tapis</small></span></label>
+<div class="fl"><span>Envoi</span><select data-k="ft.per" data-t="n"><option value="500">toutes les 0,5 s</option><option value="1000">toutes les 1 s</option><option value="2000">toutes les 2 s</option></select></div>
+</div></div>
+
+<div class="sv"><div class="svh"><b>Capteur de foulée · 0x1814</b><label><input type="checkbox" data-k="rs.s"> déclaré</label><label><input type="checkbox" data-k="rs.a"> annoncé</label></div>
+<div class="svf" data-g="rs">
+<label class="ck"><input type="checkbox" checked disabled><span>Vitesse</span></label>
+<div class="fl"><span>Cadence fixe<small>le tapis ne la mesure pas</small></span><input type="number" data-k="rs.cad" data-t="n" min="0" max="255"></div>
+<label class="ck"><input type="checkbox" data-k="rs.dist"><span>Distance totale<small>ajoute le contrôle 0x2A55</small></span></label>
+<label class="ck"><input type="checkbox" data-k="rs.ws"><span>Marche / course<small>course au-delà de 7 km/h</small></span></label>
+<div class="fl"><span>Envoi</span><select data-k="rs.per" data-t="n"><option value="500">toutes les 0,5 s</option><option value="1000">toutes les 1 s</option><option value="2000">toutes les 2 s</option></select></div>
+</div></div>
+
+<div class="sv"><div class="svh"><b>Batterie · 0x180F</b><label><input type="checkbox" data-k="ba.s"> déclaré</label><label><input type="checkbox" data-k="ba.a"> annoncé</label></div></div>
+<div class="sv"><div class="svh"><b>Infos appareil · 0x180A</b><label><input type="checkbox" data-k="di.s"> déclaré</label></div></div>
+
+<div class="h3">Annonce émise</div>
+<pre id="epk" style="max-height:none"></pre>
+<div class="tip">Déclaré : le service existe une fois la montre connectée. Annoncé : il figure dans le message diffusé avant la connexion, celui que la montre filtre pendant la recherche. Les valeurs viennent de la ceinture et du tapis connectés par App Hike (option « Se connecter par App Hike Connexion »). Chaque modification redémarre la diffusion ; le journal note ce que fait la montre (connexion, lectures, abonnements, écritures).</div>
 </details>
 
 <section class="card">
@@ -122,13 +163,6 @@ const k=JSON.stringify(l);if(k===AK)return;AK=k;let a="";
 for(const d of l){a+='<div class="it">'+(d.rank?'<span class="rk">'+d.rank+'</span>':'<span class="rk no">–</span>')+(d.con?'<button type="button" class="dc" data-adc="'+esc(d.id)+'">Déconnecter</button>':'<button type="button" class="cn" data-acn="'+esc(d.id)+'">Connecter</button>')+'<div><b>'+esc(d.name)+'</b><small>'+(d.con?"connectée":d.try?"essai de connexion…":d.skip?"déconnectée à la main":d.rank?"auto · en attente":"appairée")+'</small></div><button type="button" class="ck" data-atg="'+esc(d.id)+'" aria-pressed="'+(d.rank>0)+'" aria-label="Connexion automatique"></button></div>'}
 $("aul").innerHTML=a||'<div class="em">'+(on?"Aucune enceinte appairée sur ce téléphone.":"Démarre App Hike Connexion pour voir les enceintes.")+'</div>'}
 document.addEventListener("click",e=>{const t=e.target.closest("[data-atg],[data-adc],[data-acn]");if(!t)return;if(t.dataset.atg)A.audioToggle(t.dataset.atg);else if(t.dataset.adc)A.audioDisconnect(t.dataset.adc);else A.audioConnect(t.dataset.acn);AK="";setTimeout(draw,250)});
-function lists(W){const cs=W.clones||[],hs=W.hist||[],k=JSON.stringify([cs,hs.map(x=>[x.id,x.con,x.cloned])]);if(k===LK)return;LK=k;
-let a="";for(const c of cs)a+='<div class="it"><div><b>'+esc(c.name)+'</b><small>'+(!c.known?"structure inconnue : à connecter une fois par App Hike":(c.src?"source connectée":"source absente, en attente")+(c.adv==="ok"?" · annoncé":c.adv?" · annonce : "+esc(c.adv):""))+'</small></div><button type="button" class="del" data-del="'+esc(c.id)+'">Supprimer</button></div>';
-$("cll").innerHTML=a||'<div class="em">Aucun clone pour l’instant.</div>';
-const av=hs.filter(x=>!x.cloned).sort((x,y)=>(y.con-x.con)||(y.t-x.t));let b="";
-for(const x of av)b+='<div class="it"><div><b>'+esc(x.name)+'</b><small>'+(x.con?"connecté maintenant":"vu "+ago(x.t))+(x.kinds?" · "+esc(x.kinds):"")+'</small></div><button type="button" data-add="'+esc(x.id)+'">Cloner</button><button type="button" class="fg" data-fg="'+esc(x.id)+'" aria-label="Retirer de l’historique">×</button></div>';
-$("cla").innerHTML=b||'<div class="em">Connecte un appareil depuis App Hike pour pouvoir le cloner.</div>'}
-document.addEventListener("click",e=>{const t=e.target.closest("[data-add],[data-del],[data-fg]");if(!t)return;if(t.dataset.add)A.cloneAdd(t.dataset.add);else if(t.dataset.del)A.cloneDel(t.dataset.del);else A.cloneForget(t.dataset.fg);LK="";setTimeout(draw,150)});
 $("prun").onclick=()=>A.pont(!(S.pont&&S.pont.on));
 $("wtog").onclick=()=>A.watch(!S.watchOn);
 $("atog").onclick=()=>{A.audioAuto(!(S.audio&&S.audio.auto!==false));setTimeout(draw,150)};$("abt").onclick=()=>A.btSettings();$("art").onclick=()=>A.audioRetry();
@@ -143,21 +177,54 @@ const dvk=JSON.stringify([P.on,K,AU.n,AU.current]);if(dvk!==DK){DK=dvk;const row
 $("pdv").innerHTML=row("tm","Tapis",K.tm?"connecté : "+K.tm:P.on?"non connecté":"—",!!K.tm)+row("hr","Ceinture cardio",K.hr?"connectée : "+K.hr:P.on?"non connectée":"—",!!K.hr)+row("au","Connexion audio",AU.current?"connectée : "+AU.current:AU.n?(AU.n>1?AU.n+" enceintes en auto":"1 enceinte en auto")+" · non connectée":"aucune enceinte choisie",!!AU.current)}
 auDraw(AU,P);
 $("prun").textContent=!S.perm?"Accorder les autorisations":P.on?"Arrêter App Hike Connexion":"Démarrer App Hike Connexion";if(!S.perm)$("prun").onclick=()=>A.perms();else $("prun").onclick=()=>A.pont(!P.on);
-const W=S.watch||{},on=!!S.watchOn;$("wtog").setAttribute("aria-pressed",on);lists(W);
+const W=S.watch||{},on=!!S.watchOn;$("wtog").setAttribute("aria-pressed",on);
 const cl=W.clients||[],sub=cl.some(c=>c.subs);$("wtog").className="tog"+(on&&W.adv?(sub?" ok":" wa"):"");
 const wd="dot "+(!on?"":W.error?"ko":!W.adv?"wa":sub?"ok":"wa");
-$("wdot").className=wd;$("sbt").classList.toggle("on",on&&!!P.on&&!!W.adv&&!W.error);$("ltog").setAttribute("aria-pressed",S.logOn!==false);$("wtxt").textContent=!on?"Diffusion désactivée":!P.on?"Démarre App Hike Connexion":W.error?"Problème : "+W.error:!W.adv?"Démarrage de la diffusion…":sub?"Montre abonnée : données transmises":cl.length?"Montre connectée, pas encore abonnée":"Clones annoncés, en attente de la montre";
-const rows=[];if(on&&W.adv)rows.push(["Nom annoncé",W.name||"—"]);
-for(const c of cl)rows.push([c.subs?"Abonnée":"Liaison",c.name+(c.subs?" · "+c.subs:"")]);
-if(on)rows.push(["Envois",String(W.sent||0)]);
+$("wdot").className=wd;$("sbt").classList.toggle("on",on&&!!P.on&&!!W.adv&&!W.error);$("ltog").setAttribute("aria-pressed",S.logOn!==false);$("wtxt").textContent=!on?"Diffusion désactivée":!P.on?"Démarre App Hike Connexion":W.error?"Problème : "+W.error:!W.adv?"Démarrage de la diffusion…":sub?"Montre abonnée : données envoyées":cl.length?"Montre connectée, pas encore abonnée":"Annoncé, en attente de la montre";
+const rows=[],V=W.v||{};if(on&&W.adv)rows.push(["Nom annoncé",W.name||"—"]);
+if(on)(W.advs||[]).forEach((x,i)=>rows.push(["Annonce "+(i+1),(x.st==="ok"?"émise":x.st||"—")+" · "+x.d]));
+for(const c of cl)rows.push([c.subs?"Montre abonnée":"Montre",c.name+(c.subs?" · "+c.subs:"")]);
+if(on){rows.push(["Cardio",V.hr>0?V.hr+" bpm"+(V.batt>=0?" · batterie "+V.batt+" %":"")+" ("+V.hrSrc+")":V.hrSrc?"en attente de mesure ("+V.hrSrc+")":"pas de ceinture connectée"]);
+rows.push(["Tapis",V.sp>=0?f1(V.sp)+" km/h · "+f1(V.inc)+" % · "+Math.round(V.dist)+" m · D+ "+Math.round(V.dp)+" m":V.tmSrc?"en attente de mesure ("+V.tmSrc+")":"pas de tapis connecté"]);
+rows.push(["Envois",String(W.sent||0)])}
 kv($("wkv"),rows);
 if(S.log!==logTxt){const box=$("log"),bottom=box.scrollTop+box.clientHeight>=box.scrollHeight-20;logTxt=S.log||"";box.textContent=logTxt||"(vide)";if(bottom)box.scrollTop=box.scrollHeight}}
 const IC={au:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><circle cx="12" cy="14.5" r="3.5"/><circle cx="12" cy="7" r="1.2"/></svg>',tm:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18.2 17 15.4"/><path d="M4.2 15.6 16.6 12.8"/><path d="M4.5 18.2a1.3 1.3 0 0 1-.3-2.6M17 15.4a1.3 1.3 0 0 0-.4-2.6"/><path d="M16.6 12.8 17.6 6.6h-3"/></svg>',hr:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>'};
 window.splashOn=h=>{const q=new URLSearchParams((h||"").replace(/^#splash&?/,"")),L=$("spd");L.innerHTML="";for(const k of ["tm","hr"]){const n=q.get(k);if(!n)continue;const d=document.createElement("div");d.innerHTML=IC[k];const t=document.createElement("span");t.textContent=(k==="tm"?"Tapis : ":"Ceinture : ")+n;d.appendChild(t);L.appendChild(d)}if(!L.children.length)L.innerHTML="<div>Aucun appareil choisi dans App Hike</div>";document.body.classList.add("splash")};
 window.splashOff=()=>{document.body.classList.remove("splash");try{history.replaceState(null,"","ui.html")}catch(e){}};
 window.complet=()=>{};
+/* ---- test bench settings: presets, form <-> settings, advertisement preview */
+let EC=null,ESEND=0;const EP={"Ceinture cardio":{hr:{s:1,a:1,contact:1},ba:{s:1}},"Tapis FTMS":{ft:{s:1,a:1,d:1,dist:1,inc:1}},"Tapis FTMS + cardio":{ft:{s:1,a:1,d:1,dist:1,inc:1,hr:1},hr:{s:1,a:1,contact:1}},"Capteur de foulée":{rs:{s:1,a:1,dist:1},ba:{s:1}},"Foulée + cardio":{rs:{s:1,a:1,dist:1},hr:{s:1,a:1,contact:1},ba:{s:1}},"Tout":{hr:{s:1,a:1,contact:1},ft:{s:1,a:1,d:1,dist:1,inc:1,dp:1,hr:1,te:1},rs:{s:1,a:1,dist:1},ba:{s:1},di:{s:1}}};
+const EK=["hr","ft","rs","ba","di"],EB=["s","a","d","contact","rr","ee","dist","inc","dp","hr","te","cp","ws"];
+function eGet(k){const [g,f]=k.split(".");return EC[g]?EC[g][f]:undefined}
+function eSet(k,v){const [g,f]=k.split(".");(EC[g]=EC[g]||{})[f]=v}
+function ePreset(n){const p=EP[n];for(const g of EK)for(const b of EB)if(EC[g]&&b in EC[g])EC[g][b]=false;for(const g in p)for(const b in p[g])eSet(g+"."+b,!!p[g][b]);EC.preset=n;eForm();eSave()}
+function eForm(){$("epr").innerHTML=Object.keys(EP).concat(["Personnalisé"]).map(k=>'<button type="button" data-ep="'+esc(k)+'" class="'+(EC.preset===k?"on":"")+'">'+esc(k)+'</button>').join("");
+$("enm").value=EC.name||"";$("enp").value=EC.nameIn||"r";$("esep").checked=!!EC.sep;
+document.querySelectorAll("[data-k]").forEach(e=>{const v=eGet(e.dataset.k);if(e.type==="checkbox")e.checked=!!v;else if(e.dataset.t==="b")e.value=v?"1":"0";else e.value=v==null?"":v});eDep()}
+function eDep(){for(const g of ["hr","ft","rs","ba"]){const d=!!eGet(g+".s");document.querySelectorAll('[data-k="'+g+'.a"],[data-k="'+g+'.d"]').forEach(e=>{e.disabled=!d;if(!d){e.checked=false;eSet(e.dataset.k,false)}});const f=document.querySelector('[data-g="'+g+'"]');if(f)f.classList.toggle("off",!d)}ePrev()}
+function eSave(){clearTimeout(ESEND);ESEND=setTimeout(()=>{if(A)A.emuSet(JSON.stringify(EC))},700)}
+function ePrev(){const H=n=>n.toString(16).padStart(2,"0").toUpperCase(),hx=t=>[...new TextEncoder().encode(t)].map(H).join(" ");
+const nm=(EC.name||"").slice(0,26),prim=EC.nameIn==="p",S=[["hr","0D 18","cardio"],["ft","26 18","FTMS"],["rs","14 18","foulée"],["ba","0F 18","batterie"]].filter(x=>eGet(x[0]+".s")&&eGet(x[0]+".a"));
+const G=EC.sep&&S.length>1?S.map(x=>[x]):[S],fd=!!eGet("ft.d");let o="";
+G.forEach((g,gi)=>{let L=[["02 01 06","Drapeaux : découvrable, BLE seul"]],n=3;if(prim){L.push([H(nm.length+1)+" 09 "+hx(nm),"Nom « "+nm+" »"]);n+=nm.length+2}
+if(g.length){L.push([H(1+2*g.length)+" 03 "+g.map(x=>x[1]).join(" "),"Services : "+g.map(x=>x[2]).join(", ")]);n+=2+2*g.length}
+if(fd&&(g.some(x=>x[0]==="ft")||G.length===1)){L.push(["06 16 26 18 01 01 00","Données FTMS : disponible, tapis"]);n+=7}
+o+=(G.length>1?"Appareil "+(gi+1)+" · ":"")+"paquet principal ("+n+"/31"+(n>31?" : TROP LONG":"")+")\n";L.forEach((x,i)=>o+=(i+1)+". "+x[1]+"\n   "+x[0]+"\n");
+if(!prim)o+="réponse au scan ("+(nm.length+2)+"/31)\n1. Nom « "+nm+" »\n   "+H(nm.length+1)+" 09 "+hx(nm)+"\n";o+="\n"});
+const sv=[];if(eGet("hr.s"))sv.push("0x180D cardio → 0x2A37 mesure"+(+eGet("hr.loc")?", 0x2A38 position":"")+(eGet("hr.ee")?", 0x2A39 contrôle":""));
+if(eGet("ft.s"))sv.push("0x1826 FTMS → 0x2ACC fonctions, 0x2ACD données tapis"+(eGet("ft.inc")?", 0x2AD5 plage inclinaison":"")+(eGet("ft.cp")?", 0x2AD4 plage vitesse, 0x2AD9 contrôle, 0x2ADA état":""));
+if(eGet("rs.s"))sv.push("0x1814 foulée → 0x2A53 mesure, 0x2A54 fonctions"+(eGet("rs.dist")?", 0x2A55 contrôle":""));
+if(eGet("ba.s"))sv.push("0x180F batterie → 0x2A19 niveau");if(eGet("di.s"))sv.push("0x180A infos → 0x2A29 fabricant, 0x2A24 modèle");
+o+="Services après connexion\n"+(sv.length?sv.join("\n"):"aucun : la diffusion ne démarrera pas");$("epk").textContent=o}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ep]");if(b&&EC)ePreset(b.dataset.ep)});
+document.addEventListener("input",e=>{if(!EC)return;const t=e.target;let ch=true;
+if(t.dataset.k){const v=t.type==="checkbox"?t.checked:t.dataset.t==="b"?t.value==="1":t.dataset.t==="n"?(+t.value||0):t.value;eSet(t.dataset.k,v)}
+else if(t.id==="enm"){EC.name=t.value;ch=false}else if(t.id==="enp"){EC.nameIn=t.value;ch=false}else if(t.id==="esep"){EC.sep=t.checked;ch=false}else return;
+if(ch&&EC.preset!=="Personnalisé"){EC.preset="Personnalisé";document.querySelectorAll("[data-ep]").forEach(x=>x.className=x.dataset.ep==="Personnalisé"?"on":"")}eDep();eSave()});
+function eInit(){try{EC=JSON.parse(A?A.emuCfg():"{}")}catch(e){EC={}}EC.preset=EC.preset||"Personnalisé";eForm()}
 if(location.hash.startsWith("#splash"))splashOn(location.hash);
-if(A){draw();setInterval(draw,700);if(location.hash==="#complet")setTimeout(complet,100)}else document.body.insertAdjacentHTML("afterbegin","<p>Aperçu sans l’app.</p>");
+if(A){eInit();draw();setInterval(draw,700);if(location.hash==="#complet")setTimeout(complet,100)}else document.body.insertAdjacentHTML("afterbegin","<p>Aperçu sans l’app.</p>");
 </script>
 </body>
 </html>

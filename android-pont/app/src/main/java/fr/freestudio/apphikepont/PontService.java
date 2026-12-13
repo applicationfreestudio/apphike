@@ -28,7 +28,7 @@ import java.util.Locale;
  * and the local channel (WebSocket 127.0.0.1:47826) used by the App Hike page in Chrome.
  * If the page goes away for more than 10 s, the devices are released.
  */
-public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.Handler, CloneServer.Host {
+public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.Handler, Emu.Host {
     static final String STOP = "fr.freestudio.apphikepont.STOP";
     static PontService instance;
     static final List<String> LOG = new ArrayList<>();
@@ -37,7 +37,7 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
     final Handler h = new Handler(Looper.getMainLooper());
     Ble ble;
     WsServer ws;
-    CloneServer watch;
+    Emu watch;
     Audio audio;
     String error = "";
     boolean page;
@@ -86,7 +86,7 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
                 + (page ? "App Hike connectée" : "En attente d'App Hike")
                 + (d.isEmpty() ? "" : " · " + d)
                 + (audio == null || audio.statusText().isEmpty() ? "" : " · " + audio.statusText())
-                + (watch != null && watch.on ? " · clonage : " + (watch.clients.isEmpty() ? "en attente" : "montre connectée") : "");
+                + (watch != null && watch.on ? " · diffusion : " + (watch.clients.isEmpty() ? "en attente" : "montre connectée") : "");
     }
 
     Notification notif() {
@@ -118,7 +118,7 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
             try { ws.start(); }
             catch (Exception e) { h.post(() -> { error = "canal local indisponible (" + e.getMessage() + ")"; log("✗ " + error); changed(); }); }
         }, "ws-start").start();
-        watch = new CloneServer(this, this, ble);
+        watch = new Emu(this, this, ble);
         if (getSharedPreferences("watch", MODE_PRIVATE).getBoolean("on", false)) watch.start();
         audio = new Audio(this, this);
         try { audio.start(); } catch (Exception e) { log("✗ audio : " + e.getMessage()); }
@@ -157,7 +157,7 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
         if (ws != null) ws.send(e.toString());
     }
 
-    // ------------------------------------------------------------ devices -> clone server
+    // ------------------------------------------------------------ devices -> diffusion (test bench)
     @Override public void ready(String id, android.bluetooth.BluetoothGatt g) { if (watch != null) watch.ready(id, g); }
     @Override public void value(String id, java.util.UUID s, java.util.UUID c, byte[] v) { if (watch != null) watch.value(id, s, c, v); }
     @Override public void gone(String id) { if (watch != null) watch.gone(id); }
