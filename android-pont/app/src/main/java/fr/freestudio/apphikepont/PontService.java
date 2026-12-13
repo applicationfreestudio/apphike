@@ -119,6 +119,7 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
             catch (Exception e) { h.post(() -> { error = "canal local indisponible (" + e.getMessage() + ")"; log("✗ " + error); changed(); }); }
         }, "ws-start").start();
         watch = new Emu(this, this, ble);
+        h.postDelayed(keepAlive, 15000);
         if (getSharedPreferences("watch", MODE_PRIVATE).getBoolean("on", false)) watch.start();
         audio = new Audio(this, this);
         try { audio.start(); } catch (Exception e) { log("✗ audio : " + e.getMessage()); }
@@ -159,7 +160,40 @@ public class PontService extends Service implements Ble.Out, Ble.Host, WsServer.
 
     // ------------------------------------------------------------ devices -> diffusion (test bench)
     @Override public void ready(String id, android.bluetooth.BluetoothGatt g) { if (watch != null) watch.ready(id, g); }
-    @Override public void value(String id, java.util.UUID s, java.util.UUID c, byte[] v) { if (watch != null) watch.value(id, s, c, v); }
+    @Override public void value(String id, java.util.UUID s, java.util.UUID c, byte[] v) { rx.put(id, System.currentTimeMillis()); if (watch != null) watch.value(id, s, c, v); }
+
+    // ------------------------------------------------------------ keep-alive: every 15 s, a device silent for 15 s is read once;
+    // two reads without answer = silent link -> closed so that App Hike reconnects it (works with the screen off).
+    final java.util.Map<String, Long> rx = new java.util.HashMap<>();
+    final java.util.Map<String, Integer> kaFail = new java.util.HashMap<>();
+    final Runnable keepAlive = new Runnable() {
+        @Override public void run() {
+            long now = System.currentTimeMillis();
+            for (Ble.Conn c : new java.util.ArrayList<>(ble.conns.values())) {
+                if (!c.connected || c.g == null) continue;
+                Long l = rx.get(c.id);
+                if (l != null && now - l < 15000) { kaFail.remove(c.id); continue; }
+                java.util.UUID sv, ch;
+                if (c.g.getService(Emu.FTM) != null) { sv = Emu.FTM; ch = Emu.FEA; }
+                else if (c.g.getService(Emu.BAS) != null) { sv = Emu.BAS; ch = Emu.BAT; }
+                else continue;
+                final String id = c.id;
+                final Ble.Conn cc = c;
+                ble.internal(id, "read", sv, ch, false, v -> {
+                    if (v != null) { rx.put(id, System.currentTimeMillis()); if (kaFail.remove(id) != null) log("signe de vie : " + ble.nameOf(id) + " répond de nouveau"); return; }
+                    int n = kaFail.containsKey(id) ? kaFail.get(id) + 1 : 1;
+                    kaFail.put(id, n);
+                    log("signe de vie : " + ble.nameOf(id) + " sans réponse (" + n + "/2)");
+                    if (n >= 2) {
+                        kaFail.remove(id);
+                        log("⚠ liaison muette avec " + ble.nameOf(id) + " : fermée pour que App Hike la rouvre");
+                        try { cc.g.disconnect(); } catch (Exception ignored) { }
+                    }
+                });
+            }
+            h.postDelayed(this, 15000);
+        }
+    };
     @Override public void gone(String id) { if (watch != null) watch.gone(id); }
 
     // ------------------------------------------------------------ page -> channel (reader thread: posted to the main thread)
