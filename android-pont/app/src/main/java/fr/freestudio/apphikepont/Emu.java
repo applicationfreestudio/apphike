@@ -319,7 +319,7 @@ public class Emu {
     }
 
     // ------------------------------------------------------------ sending
-    void notifyAll(UUID cu, byte[] v) {
+    void pushVal(UUID cu, byte[] v) {
         BluetoothGattCharacteristic ch = chars.get(cu);
         if (ch == null || server == null) return;
         boolean ind = (ch.getProperties() & BluetoothGattCharacteristic.PROPERTY_NOTIFY) == 0;
@@ -336,13 +336,13 @@ public class Emu {
         }
     }
 
-    void sendHr() { if (decl("hr") && hr > 0 && System.currentTimeMillis() - hrT < 5000) notifyAll(HRM, hrFrame()); }
+    void sendHr() { if (decl("hr") && hr > 0 && System.currentTimeMillis() - hrT < 5000) pushVal(HRM, hrFrame()); }
 
     final Runnable hrLoop = new Runnable() { @Override public void run() { sendHr(); int pr = o("hr").optInt("per"); if (on && pr > 0) h.postDelayed(this, pr); } };
-    final Runnable ftLoop = new Runnable() { @Override public void run() { if (decl("ft") && sp >= 0) notifyAll(TD, tdFrame()); if (on) h.postDelayed(this, Math.max(250, o("ft").optInt("per", 1000))); } };
-    final Runnable rsLoop = new Runnable() { @Override public void run() { if (decl("rs") && sp >= 0) notifyAll(RSM, rsFrame()); if (on) h.postDelayed(this, Math.max(250, o("rs").optInt("per", 1000))); } };
+    final Runnable ftLoop = new Runnable() { @Override public void run() { if (decl("ft") && sp >= 0) pushVal(TD, tdFrame()); if (on) h.postDelayed(this, Math.max(250, o("ft").optInt("per", 1000))); } };
+    final Runnable rsLoop = new Runnable() { @Override public void run() { if (decl("rs") && sp >= 0) pushVal(RSM, rsFrame()); if (on) h.postDelayed(this, Math.max(250, o("rs").optInt("per", 1000))); } };
     final Runnable baLoop = new Runnable() { @Override public void run() {
-        if (decl("ba")) notifyAll(BAT, new byte[]{(byte) (batt >= 0 ? batt : 100)});
+        if (decl("ba")) pushVal(BAT, new byte[]{(byte) (batt >= 0 ? batt : 100)});
         for (Ble.Conn c : new ArrayList<>(ble.conns.values())) if (c.connected && c.g != null && c.g.getService(BAS) != null && c.g.getService(HRS) != null) readBatt(c.id);
         if (on) h.postDelayed(this, 60000);
     } };
@@ -573,8 +573,8 @@ public class Emu {
             h.post(() -> {
                 host.log("montre : écrit " + Ble.hex(v) + " sur " + name16(u) + " (accepté, non transmis au tapis)");
                 // control points: answer "success" (response code 0x80 / 0x10, request, result 1)
-                if (FCP.equals(u)) notifyAll(FCP, new byte[]{(byte) 0x80, op, 1});
-                else if (SCP.equals(u)) notifyAll(SCP, new byte[]{0x10, op, 1});
+                if (FCP.equals(u)) pushVal(FCP, new byte[]{(byte) 0x80, op, 1});
+                else if (SCP.equals(u)) pushVal(SCP, new byte[]{0x10, op, 1});
             });
         }
     };
