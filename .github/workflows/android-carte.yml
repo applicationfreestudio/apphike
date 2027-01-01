@@ -1,0 +1,42 @@
+# Compile l'APK App Hike Carte (android-carte/) et le dépose dans apk/AppHikeCarte.apk du dépôt :
+# le Worker Cloudflare « apphike » le sert alors à l'adresse /apk/AppHikeCarte.apk (lien dans les paramètres d'App Hike).
+# Même clé de signature que App Hike Connexion (cache des Actions) : chaque nouvel APK s'installe par-dessus le précédent.
+name: APK App Hike Carte
+on:
+  push:
+    paths: ["android-carte/**", ".github/workflows/android-carte.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: apk-carte, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.9" }
+      - name: Clé de signature (cache)
+        id: key
+        uses: actions/cache@v4
+        with: { path: ~/apphike-key, key: apphike-signing-key-v1 }
+      - name: Création de la clé si absente
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/apphike-key
+          keytool -genkeypair -keystore ~/apphike-key/apphike.jks -alias apphike -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass apphike-local -keypass apphike-local -dname "CN=App Hike, O=Free Studio, C=FR"
+      - name: Compilation
+        run: APK_KEYSTORE=$HOME/apphike-key/apphike.jks gradle -p android-carte assembleDebug --no-daemon
+      - name: Dépôt dans apk/ (servi par Cloudflare)
+        run: |
+          mkdir -p apk
+          cp android-carte/app/build/outputs/apk/debug/app-debug.apk apk/AppHikeCarte.apk
+          printf '{"version":"1.0.%s","commit":"%s","date":"%s","nouvelle_cle":%s}\n' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$(date -u +%FT%TZ)" "${{ steps.key.outputs.cache-hit != 'true' }}" > apk/carte.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git add apk/AppHikeCarte.apk apk/carte.json
+          git commit -m "APK App Hike Carte 1.0.${GITHUB_RUN_NUMBER}"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done

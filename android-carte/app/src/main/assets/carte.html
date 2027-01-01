@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>App Hike Carte</title>
+<link rel="stylesheet" href="leaflet.css">
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ln:#e2e0d8;--a:#2f6f5e;--b:#d9822b;--r:#c0392b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171815;--card:#222320;--tx:#efeee8;--mu:#a09f97;--ln:#34352f;--a:#5fb59e;--b:#f0a45a;--r:#ff6b5b;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+#vp{position:fixed;inset:0;overflow:hidden}
+#rot{position:absolute;left:50%;top:50%;will-change:transform}
+#map{position:absolute;inset:0;background:var(--bg)}
+.leaflet-container{background:var(--bg);font-family:inherit}
+@media (prefers-color-scheme:dark){.leaflet-tile-pane{filter:brightness(.82) contrast(1.05)}}
+/* HUD */
+#hud{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:1000;display:flex;gap:8px;pointer-events:none}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:14px;box-shadow:0 2px 10px rgba(0,0,0,.14);padding:8px 12px}
+#hc{flex:1.25;min-width:0;display:flex;align-items:center;gap:10px;pointer-events:auto}
+#rose{width:46px;height:46px;flex:none}
+#cap{font-size:1.7rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#cap small{font-size:1rem;font-weight:600;color:var(--mu);margin-left:4px}
+#capm{font-size:.74rem;color:var(--mu);margin-top:3px;white-space:nowrap}
+#ha{flex:1;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+#alt{font-size:1.45rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+#alt small{font-size:.85rem;font-weight:600;color:var(--mu);margin-left:2px}
+#acc{font-size:.74rem;color:var(--mu);margin-top:4px;white-space:nowrap}
+.q0{color:var(--r)!important}.q1{color:var(--b)!important}.q2{color:var(--a)!important}
+#warn{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 86px);z-index:1000;display:none;font-size:.85rem;line-height:1.35;border-color:var(--b)}
+#warn.on{display:block}
+#warn button{margin-top:6px}
+/* boutons */
+#btns{position:fixed;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;display:flex;flex-direction:column;gap:10px}
+.fb{width:52px;height:52px;border-radius:50%;border:1px solid var(--ln);background:var(--card);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding:0}
+.fb svg{width:26px;height:26px}
+.fb.on{background:var(--a);color:#fff;border-color:var(--a)}
+#zb{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;display:flex;flex-direction:column;gap:10px}
+#coord{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;font-size:.78rem;font-variant-numeric:tabular-nums;padding:6px 10px;white-space:nowrap;display:none}
+/* marqueur */
+.me{position:relative;width:0;height:0}
+.me .ar{position:absolute;left:-22px;top:-22px;width:44px;height:44px;transform-origin:50% 50%}
+.me .dot{position:absolute;left:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#1a73e8;border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+.me.stale .dot{background:#888}
+#attr{position:fixed;left:0;right:0;bottom:0;z-index:1000;padding:3px 8px calc(env(safe-area-inset-bottom,0px) + 3px);font-size:10px;line-height:1.3;color:var(--mu);background:color-mix(in srgb,var(--bg) 80%,transparent);text-align:right}
+#attr a{color:var(--a);text-decoration:none}
+/* réglages */
+#set{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:none;align-items:flex-end}
+#set.on{display:flex}
+#sp{width:100%;max-height:86%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);user-select:text}
+#sp h2{margin:0 0 12px;font-size:1.25rem;display:flex;align-items:center;justify-content:space-between}
+label{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
+input[type=text],select{width:100%;font:inherit;font-size:1rem;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)}
+.ck{display:flex;align-items:center;gap:10px;font-weight:500;font-size:.95rem}
+.ck input{width:20px;height:20px;accent-color:var(--a)}
+.note{font-size:.8rem;color:var(--mu);line-height:1.4;margin-top:6px}
+.note a{color:var(--a)}
+button.t{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;border:1.5px solid var(--a);background:transparent;color:var(--a)}
+button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;border:0;background:var(--a);color:#fff}
+#x{font:inherit;font-size:1.5rem;line-height:1;border:0;background:none;color:var(--mu);padding:4px 8px}
+.row2{display:flex;gap:8px;margin-top:10px}
+</style>
+</head>
+<body>
+<div id="vp"><div id="rot"><div id="map"></div></div></div>
+
+<div id="hud">
+  <div class="box" id="hc" title="Touchez pour passer de la carte nord en haut à la carte orientée">
+    <svg id="rose" viewBox="-50 -50 100 100" aria-hidden="true">
+      <circle r="46" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/>
+      <g id="rg">
+        <path d="M0-40 9-4H-9Z" fill="#d23c2a"/><path d="M0 40 9 4H-9Z" fill="currentColor" fill-opacity=".45"/>
+        <text y="-24" text-anchor="middle" font-size="0" fill="none">N</text>
+      </g>
+      <circle r="5" fill="var(--card)" stroke="currentColor" stroke-width="2"/>
+    </svg>
+    <div><div id="cap">–<small></small></div><div id="capm">Boussole…</div></div>
+  </div>
+  <div class="box" id="ha"><div id="alt">–<small>m</small></div><div id="acc">Recherche GPS…</div></div>
+</div>
+<div class="box" id="warn"></div>
+
+<div id="zb">
+  <button class="fb" id="zi" aria-label="Zoom avant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="fb" id="zo" aria-label="Zoom arrière"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+</div>
+<div class="box" id="coord"></div><div id="attr"></div>
+<div id="btns">
+  <button class="fb" id="bo" aria-label="Carte orientée selon le cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 19 21 12 17 5 21Z"/></svg></button>
+  <button class="fb on" id="bf" aria-label="Suivre ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
+  <button class="fb" id="bs" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
+</div>
+
+<div id="set"><div id="sp">
+  <h2>Réglages <button id="x" aria-label="Fermer">×</button></h2>
+  <label for="key">Clé API Thunderforest</label>
+  <input type="text" id="key" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="vide = OpenTopoMap (sans clé)">
+  <div class="note">Clé gratuite (offre « Hobby Project », 150 000 tuiles par mois) sur <a href="https://manage.thunderforest.com/">manage.thunderforest.com</a>. Elle reste sur ce téléphone.</div>
+  <label for="sty">Fond de carte</label>
+  <select id="sty">
+    <option value="outdoors">Thunderforest Outdoors (randonnée)</option>
+    <option value="landscape">Thunderforest Landscape (relief)</option>
+    <option value="cycle">Thunderforest OpenCycleMap</option>
+    <option value="otm">OpenTopoMap (libre, sans clé)</option>
+  </select>
+  <div class="note" id="styn"></div>
+  <label class="ck"><input type="checkbox" id="kon" checked>Garder l’écran allumé</label>
+  <label class="ck"><input type="checkbox" id="crd">Afficher les coordonnées</label>
+  <label class="ck"><input type="checkbox" id="tn" checked>Cap vrai (corrigé de la déclinaison)</label>
+  <div class="note">Cap vrai : par rapport au nord géographique, celui des cartes. Sinon, cap magnétique, celui d’une boussole.</div>
+  <div class="note" id="info" style="margin-top:16px"></div>
+</div></div>
+
+<script src="leaflet.js"></script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),N=window.AHN||null;
+const LS={g(k,d){try{const v=localStorage.getItem("ahc-"+k);return v===null?d:v}catch(e){return d}},s(k,v){try{localStorage.setItem("ahc-"+k,v)}catch(e){}}};
+const S={lat:null,lon:null,acc:null,t:0,mag:null,decl:0,dok:false,macc:-1,shown:null,follow:true,orient:LS.g("orient","0")==="1",true_:LS.g("true","1")==="1"};
+
+/* ----- carte ----- */
+const map=L.map("map",{zoomControl:false,attributionControl:false,touchZoom:"center",zoomSnap:.5,maxZoom:19,minZoom:3,worldCopyJump:true}).setView([LS.g("lat",45.0)*1,LS.g("lon",1.5)*1],LS.g("lat",null)?15:6);
+let layer=null;
+const TF='Cartes © <a href="https://www.thunderforest.com/">Thunderforest</a>, données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>';
+const OT='© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, SRTM | style © <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)';
+function setLayer(){const key=LS.g("key","").trim();let st=LS.g("sty","outdoors");if(!key&&st!=="otm")st="otm_nokey";
+if(layer)map.removeLayer(layer);
+if(st==="otm"||st==="otm_nokey"){layer=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{subdomains:"abc",maxNativeZoom:17,maxZoom:19,attribution:OT,crossOrigin:false})}
+else layer=L.tileLayer("https://tile.thunderforest.com/"+st+"/{z}/{x}/{y}{r}.png?apikey="+encodeURIComponent(key),{maxNativeZoom:22,maxZoom:19,attribution:TF});
+let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6&&st!=="otm"&&st!=="otm_nokey")warn("Les tuiles Thunderforest ne se chargent pas : vérifie la clé API dans les réglages (ou le réseau).")});
+layer.addTo(map);$("attr").innerHTML=st==="otm"||st==="otm_nokey"?OT:TF;$("styn").textContent=st==="otm_nokey"?"Sans clé, la carte utilisée est OpenTopoMap.":""}
+setLayer();
+
+/* marqueur : flèche (cap) + point + cercle de précision */
+const icon=L.divIcon({className:"",iconSize:[0,0],html:'<div class="me" id="me"><svg class="ar" id="mar" viewBox="-22 -22 44 44"><path d="M0-21 8-6H-8Z" fill="#1a73e8" fill-opacity=".9" stroke="#fff" stroke-width="1.5"/></svg><div class="dot"></div></div>'});
+let mk=null,circ=null;
+
+/* rotation : le conteneur de la carte est un carré de la taille de la diagonale, tourné autour du centre */
+function sizeRot(){const w=innerWidth,h=innerHeight,d=Math.ceil(Math.hypot(w,h));const r=$("rot");r.style.width=d+"px";r.style.height=d+"px";r.style.marginLeft=-d/2+"px";r.style.marginTop=-d/2+"px";map.invalidateSize(false)}
+sizeRot();addEventListener("resize",sizeRot);
+
+/* ----- boussole ----- */
+const CARD=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+const nrm=a=>((a%360)+360)%360,dif=(a,b)=>((b-a+540)%360)-180;
+function capNow(){if(S.mag===null)return null;return nrm(S.mag+(S.true_&&S.dok?S.decl:0))}
+function frame(){const c=capNow();if(c!==null){S.shown=S.shown===null?c:nrm(S.shown+dif(S.shown,c)*.22);const v=S.shown,r=Math.round(v)%360;
+$("cap").firstChild.nodeValue=r+"°";$("cap").lastChild.textContent=CARD[Math.round(v/22.5)%16];
+$("rg").setAttribute("transform","rotate("+(-v).toFixed(1)+")");
+const ar=$("mar");if(ar)ar.style.transform="rotate("+v.toFixed(1)+"deg)";
+$("rot").style.transform=S.orient?"rotate("+(-v).toFixed(1)+"deg)":"none"}
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+function capInfo(){const q=S.macc;const t=S.true_&&S.dok?"cap vrai · décl. "+(S.decl>=0?"+":"")+S.decl.toFixed(1).replace(".",",")+"°":S.true_?"cap magnétique (déclinaison à la 1re position)":"cap magnétique";
+$("capm").textContent=t+(q===0||q===1?" · précision faible":"");$("capm").className=q===0||q===1?"q1":"";
+if(q===0||q===1)warn("Boussole peu fiable : décris plusieurs « 8 » dans l’air avec le téléphone, loin des objets métalliques et aimants (coque aimantée, voiture…).",1);else if(WK===1)warn("")}
+
+/* ----- avertissements ----- */
+let WK=0;function warn(t,k,btn){const w=$("warn");WK=t?k||2:0;w.innerHTML="";if(!t){w.classList.remove("on");return}w.textContent=t;if(btn){const b=document.createElement("button");b.className="t";b.textContent=btn[0];b.onclick=btn[1];w.appendChild(document.createElement("br"));w.appendChild(b)}w.classList.add("on")}
+
+/* ----- interface native ----- */
+window.AHC={
+  perm(ok,gps){if(!ok)warn("App Hike Carte a besoin de la localisation pour afficher ta position.",3,["Autoriser",()=>{N&&N.askPerm();setTimeout(()=>N&&N.openSettings(),1500)}]);else if(!gps)warn("Le GPS du téléphone est désactivé : active la localisation.",3);else if(WK===3)warn("")},
+  loc(o){S.lat=o.lat;S.lon=o.lon;S.acc=o.acc;S.t=Date.now();if(typeof o.decl==="number"){S.decl=o.decl;S.dok=true}
+    const ll=[o.lat,o.lon];if(!mk){mk=L.marker(ll,{icon,interactive:false,keyboard:false,zIndexOffset:1000}).addTo(map);circ=L.circle(ll,{radius:Math.max(o.acc,1),color:"#1a73e8",weight:1,fillOpacity:.1,interactive:false}).addTo(map);if(S.follow)map.setView(ll,Math.max(map.getZoom(),15),{animate:false})}
+    else{mk.setLatLng(ll);circ.setLatLng(ll);circ.setRadius(Math.max(o.acc,1));if(S.follow)map.panTo(ll,{animate:true,duration:.5})}
+    const me=$("me");if(me)me.classList.toggle("stale",!!o.old);
+    if(typeof o.alt==="number"){$("alt").firstChild.nodeValue=Math.round(o.alt)+" ";$("alt").title=o.altk==="msl"?"Altitude GPS au-dessus du niveau de la mer":"Altitude GPS sur l’ellipsoïde WGS84 (non corrigée du géoïde)"}
+    const a=o.acc>=0?Math.round(o.acc):null,va=typeof o.vacc==="number"?Math.round(o.vacc):null;
+    const sat=o.satu>=0&&o.sat>0?" · "+o.satu+"/"+o.sat+" sat":"";
+    $("acc").textContent=(o.old?"Dernière position connue":(a!==null?"± "+a+" m":"")+(va!==null?" · alt ± "+va+" m":""))+(o.old?"":sat)+(o.altk==="ell"&&!o.old?" · alt. ellipsoïde":"");
+    $("acc").className=o.old?"q0":a===null?"":a<=10?"q2":a<=30?"q1":"q0";
+    $("coord").textContent=o.lat.toFixed(5).replace(".",",")+"  "+o.lon.toFixed(5).replace(".",",");
+    LS.s("lat",o.lat.toFixed(5));LS.s("lon",o.lon.toFixed(5))},
+  head(mag,decl,acc,dok){S.mag=mag;if(dok){S.decl=decl;S.dok=true}S.macc=acc;if(!capInfo.t||Date.now()-capInfo.t>800){capInfo.t=Date.now();capInfo()}},
+  err(m){warn("Localisation : "+m,2)},
+  theme(){}
+};
+
+/* ----- boutons ----- */
+function setFollow(f){S.follow=f;$("bf").classList.toggle("on",f);if(f&&S.lat!==null)map.setView([S.lat,S.lon],Math.max(map.getZoom(),15))}
+function setOrient(o){S.orient=o;LS.s("orient",o?"1":"0");$("bo").classList.toggle("on",o);if(o){map.dragging.disable();setFollow(true)}else{map.dragging.enable();$("rot").style.transform="none"}}
+map.on("dragstart",()=>{if(S.follow)setFollow(false)});
+$("bf").onclick=()=>setFollow(true);
+$("bo").onclick=()=>setOrient(!S.orient);
+$("hc").onclick=()=>setOrient(!S.orient);
+$("zi").onclick=()=>map.zoomIn(1);$("zo").onclick=()=>map.zoomOut(1);
+setOrient(S.orient);
+/* réglages */
+$("bs").onclick=()=>{$("key").value=LS.g("key","");$("sty").value=LS.g("sty","outdoors");$("kon").checked=LS.g("keep","1")==="1";$("crd").checked=LS.g("crd","0")==="1";$("tn").checked=S.true_;
+  $("info").textContent="App Hike Carte "+(N?N.version():"(aperçu)")+(N&&!N.hasCompass()?" · aucune boussole détectée sur ce téléphone":"");$("set").classList.add("on")};
+const close=()=>{$("set").classList.remove("on")};
+$("x").onclick=close;$("set").onclick=e=>{if(e.target.id==="set")close()};
+$("key").onchange=()=>{LS.s("key",$("key").value.trim());if($("key").value.trim()&&$("sty").value==="otm"){$("sty").value="outdoors";LS.s("sty","outdoors")}setLayer()};
+$("sty").onchange=()=>{LS.s("sty",$("sty").value);setLayer()};
+$("kon").onchange=()=>{LS.s("keep",$("kon").checked?"1":"0");N&&N.keepOn($("kon").checked)};
+$("crd").onchange=()=>{LS.s("crd",$("crd").checked?"1":"0");$("coord").style.display=$("crd").checked?"block":"none"};
+$("tn").onchange=()=>{S.true_=$("tn").checked;LS.s("true",S.true_?"1":"0");capInfo()};
+$("coord").style.display=LS.g("crd","0")==="1"?"block":"none";
+N&&N.keepOn(LS.g("keep","1")==="1");
+AHC.back=()=>{if($("set").classList.contains("on")){close();return true}return false};
+N&&N.ready();
+</script>
+</body>
+</html>
