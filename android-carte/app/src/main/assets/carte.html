@@ -36,7 +36,6 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .fb{width:52px;height:52px;border-radius:50%;border:1px solid var(--ln);background:var(--card);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding:0}
 .fb svg{width:26px;height:26px}
 .fb.on{background:var(--a);color:#fff;border-color:var(--a)}
-#zb{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;display:flex;flex-direction:column;gap:10px}
 #coord{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;font-size:.78rem;font-variant-numeric:tabular-nums;padding:6px 10px;white-space:nowrap;display:none}
 /* marqueur */
 .me{position:relative;width:0;height:0}
@@ -49,6 +48,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #set{position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.45);display:none;align-items:flex-end}
 #set.on{display:flex}
 #sp{width:100%;max-height:86%;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom,0px) + 18px);user-select:text}
+#sp h3{display:block}
 #sp h2{margin:0 0 12px;font-size:1.25rem;display:flex;align-items:center;justify-content:space-between}
 label{display:block;font-size:.85rem;font-weight:600;margin:14px 0 6px}
 input[type=text],select{width:100%;font:inherit;font-size:1rem;padding:10px 12px;border:1px solid var(--ln);border-radius:10px;background:var(--card);color:var(--tx)}
@@ -81,10 +81,6 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 </div>
 <div class="box" id="warn"></div>
 
-<div id="zb">
-  <button class="fb" id="zi" aria-label="Zoom avant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
-  <button class="fb" id="zo" aria-label="Zoom arrière"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
-</div>
 <div class="box" id="coord"></div><div id="attr"></div>
 <div id="btns">
   <button class="fb" id="bo" aria-label="Carte orientée selon le cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 19 21 12 17 5 21Z"/></svg></button>
@@ -103,8 +99,21 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
     <option value="landscape">Thunderforest Landscape (relief)</option>
     <option value="cycle">Thunderforest OpenCycleMap</option>
     <option value="otm">OpenTopoMap (libre, sans clé)</option>
+    <option value="ign">Plan IGN (libre, sans clé)</option>
+    <option value="scan25">IGN SCAN 25 – Top 25 (clé IGN)</option>
   </select>
   <div class="note" id="styn"></div>
+  <label for="igk">Clé IGN (SCAN 25)</label>
+  <input type="text" id="igk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="clé personnelle IGN">
+  <div class="note">Le SCAN 25 (carte au 1:25 000) demande une clé et une licence IGN : compte sur <a href="https://cartes.gouv.fr/">cartes.gouv.fr</a>. Plan IGN est libre et sans clé.</div>
+  <h3 style="margin:22px 0 4px;font-size:1.05rem">Cartes hors ligne</h3>
+  <div class="note" id="offn"></div>
+  <div id="offf"><label for="offz">Détail jusqu’au zoom</label>
+  <select id="offz"><option value="15">15 : vue d’ensemble</option><option value="16" selected>16 : sentiers lisibles</option><option value="17">17 : très détaillé</option></select>
+  <div class="row2"><button class="p" id="offg">Télécharger la zone affichée</button><button class="t" id="offc" hidden>Arrêter</button></div>
+  <div class="note" id="offp"></div></div>
+  <div id="offl" class="note"></div>
+  <h3 style="margin:22px 0 4px;font-size:1.05rem">Affichage</h3>
   <label class="ck"><input type="checkbox" id="kon" checked>Garder l’écran allumé</label>
   <label class="ck"><input type="checkbox" id="crd">Afficher les coordonnées</label>
   <label class="ck"><input type="checkbox" id="tn" checked>Cap vrai (corrigé de la déclinaison)</label>
@@ -115,7 +124,7 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 <script src="leaflet.js"></script>
 <script>
 "use strict";
-const $=id=>document.getElementById(id),N=window.AHN||null;
+const $=id=>document.getElementById(id),N=window.AHN||null,DL={run:false};
 const LS={g(k,d){try{const v=localStorage.getItem("ahc-"+k);return v===null?d:v}catch(e){return d}},s(k,v){try{localStorage.setItem("ahc-"+k,v)}catch(e){}}};
 const S={lat:null,lon:null,acc:null,t:0,mag:null,decl:0,dok:false,macc:-1,shown:null,follow:true,orient:LS.g("orient","0")==="1",true_:LS.g("true","1")==="1"};
 
@@ -124,12 +133,19 @@ const map=L.map("map",{zoomControl:false,attributionControl:false,touchZoom:"cen
 let layer=null;
 const TF='Cartes © <a href="https://www.thunderforest.com/">Thunderforest</a>, données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>';
 const OT='© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, SRTM | style © <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)';
-function setLayer(){const key=LS.g("key","").trim();let st=LS.g("sty","outdoors");if(!key&&st!=="otm")st="otm_nokey";
+const IGN="https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+const S25=k=>"https://data.geopf.fr/private/wmts?apikey="+encodeURIComponent(k)+"&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+const IA='© <a href="https://www.ign.fr/">IGN</a> – Plan IGN, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>',SA='© <a href="https://www.ign.fr/">IGN</a> – SCAN 25®';
+const OFF={ign:{n:"Plan IGN",max:19,kb:18},scan25:{n:"IGN SCAN 25",max:16,kb:35}};let CURL=null;
+function igLayer(id,tpl,max,att){if(N){N.setTpl(id,tpl);return L.tileLayer("https://tuiles.apphike/"+id+"/{z}/{x}/{y}",{maxNativeZoom:max,maxZoom:19,attribution:att})}return L.tileLayer(tpl,{maxNativeZoom:max,maxZoom:19,attribution:att})}
+function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();let st=LS.g("sty","outdoors");if(st==="scan25"&&!igk)st="ign_nokey";else if(!key&&!["otm","ign","scan25"].includes(st))st="otm_nokey";
+CURL=st==="ign"||st==="ign_nokey"?"ign":st==="scan25"?"scan25":null;
 if(layer)map.removeLayer(layer);
-if(st==="otm"||st==="otm_nokey"){layer=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{subdomains:"abc",maxNativeZoom:17,maxZoom:19,attribution:OT,crossOrigin:false})}
+if(CURL==="ign")layer=igLayer("ign",IGN,19,IA);else if(CURL==="scan25")layer=igLayer("scan25",S25(igk),16,SA);
+else if(st==="otm"||st==="otm_nokey"){layer=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{subdomains:"abc",maxNativeZoom:17,maxZoom:19,attribution:OT,crossOrigin:false})}
 else layer=L.tileLayer("https://tile.thunderforest.com/"+st+"/{z}/{x}/{y}{r}.png?apikey="+encodeURIComponent(key),{maxNativeZoom:22,maxZoom:19,attribution:TF});
-let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6&&st!=="otm"&&st!=="otm_nokey")warn("Les tuiles Thunderforest ne se chargent pas : vérifie la clé API dans les réglages (ou le réseau).")});
-layer.addTo(map);$("attr").innerHTML=st==="otm"||st==="otm_nokey"?OT:TF;$("styn").textContent=st==="otm_nokey"?"Sans clé, la carte utilisée est OpenTopoMap.":""}
+let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN (ou le réseau, ou télécharge la zone pour l’avoir hors ligne).":CURL?"Les tuiles IGN ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.":st==="otm"||st==="otm_nokey"?"Les tuiles OpenTopoMap ne se chargent pas : pas de réseau ?":"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API dans les réglages (ou le réseau).",2)});
+layer.addTo(map);$("attr").innerHTML=CURL==="ign"?IA:CURL==="scan25"?SA:st==="otm"||st==="otm_nokey"?OT:TF;$("styn").textContent=st==="otm_nokey"?"Sans clé Thunderforest, la carte utilisée est OpenTopoMap.":st==="ign_nokey"?"Sans clé IGN, la carte utilisée est Plan IGN.":"";setTimeout(offUi,0)}
 setLayer();
 
 /* marqueur : flèche (cap) + point + cercle de précision */
@@ -179,24 +195,50 @@ window.AHC={
 
 /* ----- boutons ----- */
 function setFollow(f){S.follow=f;$("bf").classList.toggle("on",f);if(f&&S.lat!==null)map.setView([S.lat,S.lon],Math.max(map.getZoom(),15))}
-function setOrient(o){S.orient=o;LS.s("orient",o?"1":"0");$("bo").classList.toggle("on",o);if(o){map.dragging.disable();setFollow(true)}else{map.dragging.enable();$("rot").style.transform="none"}}
+function setOrient(o){S.orient=o;LS.s("orient",o?"1":"0");$("bo").classList.toggle("on",o);if(o){map.dragging.disable()}else{map.dragging.enable();$("rot").style.transform="none"}}
 map.on("dragstart",()=>{if(S.follow)setFollow(false)});
 $("bf").onclick=()=>setFollow(true);
 $("bo").onclick=()=>setOrient(!S.orient);
 $("hc").onclick=()=>setOrient(!S.orient);
-$("zi").onclick=()=>map.zoomIn(1);$("zo").onclick=()=>map.zoomOut(1);
 setOrient(S.orient);
 /* réglages */
-$("bs").onclick=()=>{$("key").value=LS.g("key","");$("sty").value=LS.g("sty","outdoors");$("kon").checked=LS.g("keep","1")==="1";$("crd").checked=LS.g("crd","0")==="1";$("tn").checked=S.true_;
+$("bs").onclick=()=>{$("key").value=LS.g("key","");$("igk").value=LS.g("igk","");offUi();$("sty").value=LS.g("sty","outdoors");$("kon").checked=LS.g("keep","1")==="1";$("crd").checked=LS.g("crd","0")==="1";$("tn").checked=S.true_;
   $("info").textContent="App Hike Carte "+(N?N.version():"(aperçu)")+(N&&!N.hasCompass()?" · aucune boussole détectée sur ce téléphone":"");$("set").classList.add("on")};
 const close=()=>{$("set").classList.remove("on")};
 $("x").onclick=close;$("set").onclick=e=>{if(e.target.id==="set")close()};
 $("key").onchange=()=>{LS.s("key",$("key").value.trim());if($("key").value.trim()&&$("sty").value==="otm"){$("sty").value="outdoors";LS.s("sty","outdoors")}setLayer()};
 $("sty").onchange=()=>{LS.s("sty",$("sty").value);setLayer()};
+$("igk").onchange=()=>{LS.s("igk",$("igk").value.trim());if($("igk").value.trim()){$("sty").value="scan25";LS.s("sty","scan25")}setLayer()};
 $("kon").onchange=()=>{LS.s("keep",$("kon").checked?"1":"0");N&&N.keepOn($("kon").checked)};
 $("crd").onchange=()=>{LS.s("crd",$("crd").checked?"1":"0");$("coord").style.display=$("crd").checked?"block":"none"};
 $("tn").onchange=()=>{S.true_=$("tn").checked;LS.s("true",S.true_?"1":"0");capInfo()};
 $("coord").style.display=LS.g("crd","0")==="1"?"block":"none";
+/* ----- cartes hors ligne (fonds IGN) ----- */
+const t2=(lat,lon,z)=>{const n=1<<z,r=lat*Math.PI/180;return[Math.floor((lon+180)/360*n),Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)]};
+function offZone(){const c=map.getCenter(),sz=map.getSize(),d=Math.min(innerWidth,innerHeight)/2,z=map.getZoom(),p=map.project(c,z);
+  const a=map.unproject(p.subtract([innerWidth/2,innerHeight/2]),z),b=map.unproject(p.add([innerWidth/2,innerHeight/2]),z);
+  const ang=S.orient&&S.shown!==null?Math.abs(Math.sin(S.shown*Math.PI/90)):0;const pad=ang>0.01?Math.hypot(innerWidth,innerHeight)/2:0;
+  if(pad){const a2=map.unproject(p.subtract([pad,pad]),z),b2=map.unproject(p.add([pad,pad]),z);return{n:a2.lat,w:a2.lng,s:b2.lat,e:b2.lng}}return{n:a.lat,w:a.lng,s:b.lat,e:b.lng}}
+function offCount(Z,z1){let n=0;for(let z=10;z<=z1;z++){const a=t2(Z.n,Z.w,z),b=t2(Z.s,Z.e,z);n+=(b[0]-a[0]+1)*(b[1]-a[1]+1)}return n}
+const fmtN=n=>n.toLocaleString("fr-FR"),fmtMo=b=>(b/1048576).toFixed(b<10485760?1:0).replace(".",",")+" Mo";
+function offUi(){if(!$("offn"))return;const o=CURL?OFF[CURL]:null;$("offf").style.display=o&&N?"":"none";
+  if(!N)$("offn").textContent="Disponible dans l’app Android.";else if(!o)$("offn").textContent="Disponible avec les fonds IGN (Plan IGN, SCAN 25) : ces données peuvent être stockées sur le téléphone. Choisis un fond IGN ci-dessus.";
+  else{const zm=Math.min(+$("offz").value,o.max),Z=offZone(),n=offCount(Z,zm);$("offn").textContent=o.n+" · zone affichée à l’écran, zooms 10 à "+zm+" : environ "+fmtN(n)+" tuiles, ≈ "+fmtMo(n*o.kb*1024)+(n>30000?" · trop grand : zoome sur une zone plus petite":"");$("offg").disabled=DL.run||n>30000}
+  if(N){let inf={};try{inf=JSON.parse(N.offInfo())}catch(e){}const k=Object.keys(inf).filter(x=>OFF[x]);const L2=$("offl");L2.innerHTML="";if(!k.length){L2.textContent="Aucune carte hors ligne sur ce téléphone.";return}
+    k.forEach(x=>{const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px";d.innerHTML="<span>"+OFF[x].n+" : "+fmtN(inf[x].n)+" tuiles, "+fmtMo(inf[x].b)+"</span>";const b=document.createElement("button");b.className="t";b.textContent="Supprimer";b.onclick=()=>{if(confirm("Supprimer les cartes hors ligne "+OFF[x].n+" ?")){N.offClear(x);offUi()}};d.appendChild(b);L2.appendChild(d)})}}
+$("offz").onchange=offUi;
+$("offg").onclick=()=>{if(!CURL||!N)return;const o=OFF[CURL],zm=Math.min(+$("offz").value,o.max),Z=offZone();DL.run=true;DL.id=CURL;$("offc").hidden=false;$("offg").disabled=true;$("offp").textContent="Téléchargement…";N.keepOn(true);N.dlStart(CURL,Z.n,Z.s,Z.e,Z.w,10,zm)};
+$("offc").onclick=()=>{N&&N.dlCancel();$("offp").textContent="Arrêt en cours…"};
+AHC.dl=o=>{if(o.fin){DL.run=false;$("offc").hidden=true;N&&N.keepOn(LS.g("keep","1")==="1");$("offp").textContent=(o.stop?"Arrêté : ":"Terminé : ")+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles"+(o.err?" · "+fmtN(o.err)+" en échec"+(o.msg?" ("+o.msg+")":""):"")+".";$("offp").className="note "+(o.err?"q1":"q2");offUi();return}
+  $("offp").className="note";$("offp").textContent="Téléchargement : "+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles ("+Math.round(100*o.done/o.tot)+" %)"+(o.err?" · "+o.err+" en échec":"")};
+map.on("moveend zoomend",()=>{if($("set").classList.contains("on"))offUi()});
+
+/* ----- carte orientée : déplacement au doigt (le geste est ramené dans le repère de la carte tournée) ----- */
+let TD=null;
+$("vp").addEventListener("touchstart",e=>{if(!S.orient||e.touches.length!==1){TD=null;return}TD={x:e.touches[0].clientX,y:e.touches[0].clientY,mv:false}},{passive:true});
+$("vp").addEventListener("touchmove",e=>{if(!TD||!S.orient)return;if(e.touches.length!==1){TD=null;return}const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-TD.x,dy=y-TD.y;if(!TD.mv&&Math.hypot(dx,dy)<6)return;
+  if(!TD.mv){TD.mv=true;if(S.follow)setFollow(false)}TD.x=x;TD.y=y;const a=(S.shown||0)*Math.PI/180,mx=dx*Math.cos(a)-dy*Math.sin(a),my=dx*Math.sin(a)+dy*Math.cos(a);map.panBy([-mx,-my],{animate:false})},{passive:true});
+$("vp").addEventListener("touchend",()=>{TD=null},{passive:true});
 N&&N.keepOn(LS.g("keep","1")==="1");
 AHC.back=()=>{if($("set").classList.contains("on")){close();return true}return false};
 N&&N.ready();

@@ -28,11 +28,25 @@ import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * App Hike Carte : carte (page locale assets/carte.html, Leaflet) avec la position GPS et la boussole du téléphone.
@@ -75,6 +89,16 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
         }
         @JavascriptInterface public boolean hasCompass() { return sm != null && (sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null || sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) != null); }
+        // modèle d'URL des tuiles d'un fond ({z} {x} {y}), servi par https://tuiles.apphike/<id>/z/x/y (cartes hors ligne d'abord)
+        @JavascriptInterface public void setTpl(String id, String tpl) { if (id.matches("[a-z0-9]+")) TPL.put(id, tpl); }
+        @JavascriptInterface public void dlStart(String id, double n, double s, double e, double w, int z0, int z1) { download(id, n, s, e, w, z0, z1); }
+        @JavascriptInterface public void dlCancel() { dlStop.set(true); }
+        @JavascriptInterface public String offInfo() {
+            JSONObject o = new JSONObject();
+            try { File[] L = new File(getFilesDir(), "tuiles").listFiles(); if (L != null) for (File d : L) { long[] c = new long[2]; du(d, c); JSONObject x = new JSONObject(); x.put("n", c[0]); x.put("b", c[1]); o.put(d.getName(), x); } } catch (Exception e) { }
+            return o.toString();
+        }
+        @JavascriptInterface public void offClear(String id) { if (id.matches("[a-z0-9]+")) rm(new File(new File(getFilesDir(), "tuiles"), id)); }
         @JavascriptInterface public void ready() { h.post(() -> { pageOk = true; pushPerm(); if (hasPerm()) startLoc(); }); }
     }
 
@@ -95,6 +119,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         s.setUserAgentString(s.getUserAgentString() + " AppHikeCarte");
         web.addJavascriptInterface(new Bridge(), "AHN");
         web.setWebViewClient(new WebViewClient() {
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                if ("tuiles.apphike".equals(u.getHost())) return tile(u);
+                return null;
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 if ("file".equals(u.getScheme())) return false;
@@ -105,6 +134,85 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         setContentView(web);
         web.loadUrl("file:///android_asset/carte.html");
         perm();
+    }
+
+    final ConcurrentHashMap<String, String> TPL = new ConcurrentHashMap<>();
+    final AtomicBoolean dlStop = new AtomicBoolean(false);
+    volatile boolean dlRun = false;
+
+    static void du(File f, long[] c) { File[] L = f.listFiles(); if (L == null) { c[0]++; c[1] += f.length(); return; } for (File x : L) du(x, c); }
+    static void rm(File f) { File[] L = f.listFiles(); if (L != null) for (File x : L) rm(x); f.delete(); }
+
+    File tileFile(String id, int z, int x, int y) { return new File(getFilesDir(), "tuiles/" + id + "/" + z + "/" + x + "/" + y); }
+
+    static byte[] fetch(String u) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+        c.setConnectTimeout(8000); c.setReadTimeout(15000);
+        c.setRequestProperty("User-Agent", "AppHikeCarte/1.0 (Android)");
+        try {
+            if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
+            String ct = c.getContentType();
+            if (ct != null && !ct.startsWith("image/")) throw new Exception("réponse non image (" + ct + ")");
+            InputStream in = c.getInputStream(); ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[16384]; int k;
+            while ((k = in.read(b)) > 0) bo.write(b, 0, k);
+            return bo.toByteArray();
+        } finally { c.disconnect(); }
+    }
+
+    static String mime(byte[] b) { return b.length > 3 && (b[0] & 0xff) == 0x89 && b[1] == 'P' ? "image/png" : "image/jpeg"; }
+
+    WebResourceResponse tile(Uri u) {
+        try {
+            java.util.List<String> p = u.getPathSegments();
+            String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
+            File f = tileFile(id, z, x, y);
+            byte[] b;
+            if (f.exists() && f.length() > 0) { b = java.nio.file.Files.readAllBytes(f.toPath()); }
+            else {
+                String t = TPL.get(id);
+                if (t == null) throw new Exception("fond inconnu");
+                b = fetch(t.replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y));
+            }
+            return new WebResourceResponse(mime(b), null, new ByteArrayInputStream(b));
+        } catch (Exception e) {
+            WebResourceResponse r = new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+            r.setStatusCodeAndReasonPhrase(404, "Not Found");
+            return r;
+        }
+    }
+
+    static int tx(double lon, int z) { return (int) Math.floor((lon + 180) / 360 * (1 << z)); }
+    static int ty(double lat, int z) { double r = Math.toRadians(lat); return (int) Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * (1 << z)); }
+
+    void download(String id, double n, double s, double e, double w, int z0, int z1) {
+        if (dlRun) return;
+        String t = TPL.get(id);
+        if (t == null) { js("AHC.dl({err:'fond inconnu',fin:true})"); return; }
+        dlRun = true; dlStop.set(false);
+        new Thread(() -> {
+            java.util.ArrayList<int[]> L = new java.util.ArrayList<>();
+            for (int z = z0; z <= z1; z++) { int x0 = tx(w, z), x1 = tx(e, z), y0 = ty(n, z), y1 = ty(s, z); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) L.add(new int[]{z, x, y}); }
+            final int tot = L.size(); AtomicInteger done = new AtomicInteger(), err = new AtomicInteger(), got = new AtomicInteger();
+            final String[] lastErr = {""};
+            ExecutorService ex = Executors.newFixedThreadPool(4);
+            for (int[] k : L) ex.submit(() -> {
+                if (dlStop.get()) return;
+                File f = tileFile(id, k[0], k[1], k[2]);
+                if (!(f.exists() && f.length() > 0)) {
+                    for (int a = 0; a < 3; a++) {
+                        try { byte[] b = fetch(t.replace("{z}", "" + k[0]).replace("{x}", "" + k[1]).replace("{y}", "" + k[2])); f.getParentFile().mkdirs(); File tmp = new File(f.getPath() + ".part"); try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); } tmp.renameTo(f); got.incrementAndGet(); break; }
+                        catch (Exception x) { if (a == 2) { err.incrementAndGet(); lastErr[0] = String.valueOf(x.getMessage()); } else try { Thread.sleep(600); } catch (Exception y) { } }
+                    }
+                }
+                int d = done.incrementAndGet();
+                if (d % 25 == 0) h.post(() -> js("AHC.dl({id:'" + id + "',done:" + d + ",tot:" + tot + ",err:" + err.get() + "})"));
+            });
+            ex.shutdown();
+            try { ex.awaitTermination(6, java.util.concurrent.TimeUnit.HOURS); } catch (Exception x) { }
+            dlRun = false;
+            final String le = lastErr[0];
+            h.post(() -> js("AHC.dl({id:'" + id + "',done:" + done.get() + ",tot:" + tot + ",err:" + err.get() + ",got:" + got.get() + ",stop:" + dlStop.get() + ",fin:true,msg:" + JSONObject.quote(le) + "})"));
+        }).start();
     }
 
     boolean hasPerm() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }
