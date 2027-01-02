@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
-        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); }).start();   // tuiles converties avec l'ancien rendu
+        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); }).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -241,10 +241,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             veg[i] = Math.max(0f, Math.min(1f, ((g - b) - .12f) / .06f)) * Math.max(0f, Math.min(1f, ((g - r) + .03f) / .03f));
         }
         boxBlur(bg, tmp, w, hh, w >= 384 ? 4 : 2);                 // voisinage (tuiles @2x : rayon 4 px)
-        final float GAIN = .32f, RELIEF = .16f;
+        final float T0 = .10f, T1 = .24f, RELIEF = .16f;
         for (int i = 0; i < n; i++) {
-            float line = Math.max(0f, Math.min(1f, (bg[i] - Y[i]) / GAIN));
-            line = (float) Math.pow(line, .8) * (1f - veg[i]);
+            // seuil : les traits peu contrastés (courbes de niveau) sont supprimés, les autres vont jusqu'au blanc
+            float line = Math.max(0f, Math.min(1f, (bg[i] - Y[i] - T0) / (T1 - T0)));
+            line = (float) Math.pow(line, .7) * (1f - veg[i]);
             float base = Math.max(0f, Math.min(RELIEF, (.95f - bg[i]) * RELIEF * 2f));
             v[i] = Math.max(line, base);
         }
@@ -269,7 +270,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb3/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb4/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
