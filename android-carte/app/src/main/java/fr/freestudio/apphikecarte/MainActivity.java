@@ -180,7 +180,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
-        new Thread(() -> rm(new File(getCacheDir(), "rendu-nb"))).start();   // tuiles converties avec l'ancien rendu
+        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); }).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -231,17 +231,20 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         if (bm == null) return src;
         int w = bm.getWidth(), hh = bm.getHeight(), n = w * hh;
         int[] px = new int[n]; bm.getPixels(px, 0, w, 0, 0, w, hh); bm.recycle();
-        float[] Y = new float[n], bg = new float[n], tmp = new float[n], v = new float[n];
+        float[] Y = new float[n], bg = new float[n], tmp = new float[n], v = new float[n], veg = new float[n];
         for (int i = 0; i < n; i++) {
             int c = px[i];
-            float y = (c >>> 24) < 128 ? 1f : (.2126f * ((c >> 16) & 255) + .7152f * ((c >> 8) & 255) + .0722f * (c & 255)) / 255f;
+            float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
+            float y = (c >>> 24) < 128 ? 1f : .2126f * r + .7152f * g + .0722f * b;
             Y[i] = y; bg[i] = y;
+            // végétation (contours de forêt, symboles d'arbres, broussailles) : vert net, g > b et g ≥ r → non affichée
+            veg[i] = Math.max(0f, Math.min(1f, ((g - b) - .12f) / .06f)) * Math.max(0f, Math.min(1f, ((g - r) + .03f) / .03f));
         }
         boxBlur(bg, tmp, w, hh, w >= 384 ? 4 : 2);                 // voisinage (tuiles @2x : rayon 4 px)
         final float GAIN = .32f, RELIEF = .16f;
         for (int i = 0; i < n; i++) {
             float line = Math.max(0f, Math.min(1f, (bg[i] - Y[i]) / GAIN));
-            line = (float) Math.pow(line, .8);
+            line = (float) Math.pow(line, .8) * (1f - veg[i]);
             float base = Math.max(0f, Math.min(RELIEF, (.95f - bg[i]) * RELIEF * 2f));
             v[i] = Math.max(line, base);
         }
@@ -266,7 +269,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb2/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb3/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
