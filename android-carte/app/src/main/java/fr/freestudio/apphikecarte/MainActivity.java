@@ -181,7 +181,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
-        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); rm(new File(getCacheDir(), "rendu-nb5")); rm(new File(getCacheDir(), "rendu-nb6")); }).start();   // tuiles converties avec l'ancien rendu
+        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); rm(new File(getCacheDir(), "rendu-nb5")); rm(new File(getCacheDir(), "rendu-nb6")); rm(new File(getCacheDir(), "rendu-nb7")); }).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -265,7 +265,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         for (int i = 0; i < n; i++) {
             int c = px[i]; float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
             wm[i] = Y[i] > .45f ? cl((b - r - .10f) / .08f) * cl((b - g + .03f) / .05f) : 0f;
-            tw[i] = (b - r > .15f && Y[i] < .72f) ? 1f : 0f;
+            // lettre bleue sur l'eau : bleu franc et sombre, ou nettement plus sombre que son voisinage (lettres pâles, bords adoucis)
+            tw[i] = (b - r > .05f && ((b - r > .15f && Y[i] < .72f) || bg[i] - Y[i] > .05f)) ? 1f : 0f;
         }
         boxBlur(wm, tmp, w, hh, 2);
         for (int i = 0; i < n; i++) { we[i] = wm[i] > .5f ? 1f : 0f; near[i] = we[i]; }
@@ -309,7 +310,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb7/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb8/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
