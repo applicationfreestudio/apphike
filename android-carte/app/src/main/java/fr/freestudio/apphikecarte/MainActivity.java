@@ -181,7 +181,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
-        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); rm(new File(getCacheDir(), "rendu-nb5")); }).start();   // tuiles converties avec l'ancien rendu
+        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); rm(new File(getCacheDir(), "rendu-nb5")); rm(new File(getCacheDir(), "rendu-nb6")); }).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -259,30 +259,38 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             float base = Math.max(0f, Math.min(RELIEF, (.95f - bg[i]) * RELIEF * 2f));
             v[i] = Math.max(line, base); lineA[i] = line;
         }
-        // aplats d'eau (bleu clair) : hachures obliques blanches, rive soulignée, pas de hachures autour des textes
-        float[] wm = new float[n], halo = new float[n], we = new float[n];
+        // aplats d'eau (bleu clair) : hachures obliques blanches, rive soulignée ; textes bleus posés sur l'eau
+        // redessinés en blanc plein épaissi, sur un fond noir qui déborde d'environ 4 px
+        float[] wm = new float[n], near = new float[n], tw = new float[n], blk = new float[n], we = new float[n];
         for (int i = 0; i < n; i++) {
             int c = px[i]; float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
             wm[i] = Y[i] > .45f ? cl((b - r - .10f) / .08f) * cl((b - g + .03f) / .05f) : 0f;
-            halo[i] = lineA[i] > .35f ? 1f : 0f;
+            tw[i] = (b - r > .15f && Y[i] < .72f) ? 1f : 0f;
         }
         boxBlur(wm, tmp, w, hh, 2);
-        boxBlur(halo, tmp, w, hh, 3);
-        for (int i = 0; i < n; i++) we[i] = wm[i] > .5f ? 1f : 0f;
+        for (int i = 0; i < n; i++) { we[i] = wm[i] > .5f ? 1f : 0f; near[i] = we[i]; }
+        boxBlur(near, tmp, w, hh, 6);
+        for (int i = 0; i < n; i++) tw[i] = (tw[i] > 0 && near[i] > .3f) ? 1f : 0f;
+        boxBlur(tw, tmp, w, hh, 1);
+        for (int i = 0; i < n; i++) { tw[i] = tw[i] > .12f ? 1f : 0f; blk[i] = tw[i]; }
+        boxBlur(blk, tmp, w, hh, 4);
         float[] wb = we.clone(); boxBlur(wb, tmp, w, hh, 1);
         final int P = 10;
         for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
             int i = yy * w + xx;
             if (we[i] > 0) {
                 int ph = (int) (((long) tx * w + xx + (long) ty * hh + yy) % P);
-                float hatch = halo[i] > .02f ? 0f : cl(1.2f - Math.min(ph, P - ph)) * .55f;
-                v[i] = Math.max(lineA[i], hatch);
+                float hatch = cl(1.2f - Math.min(ph, P - ph)) * .55f;
+                v[i] = Math.max(near[i] > .3f ? 0f : lineA[i], hatch);
             }
             if (Math.abs(we[i] - wb[i]) > .2f) v[i] = Math.max(v[i], .9f);
+            if (blk[i] > .01f) { v[i] = 0f; we[i] = 1f; }
+            if (tw[i] > 0) v[i] = 1f;
         }
         int[] out = new int[n];
         for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
             int i = yy * w + xx; float best = v[i];
+            if (we[i] > 0 && tw[i] == 0) { int g8 = Math.round(best * 255f); out[i] = 0xff000000 | (g8 << 16) | (g8 << 8) | g8; continue; }
             if (xx > 0) { float q = v[i - 1]; if (q > best + .08f && q > .35f) best = q; }
             if (xx < w - 1) { float q = v[i + 1]; if (q > best + .08f && q > .35f) best = q; }
             if (yy > 0) { float q = v[i - w]; if (q > best + .08f && q > .35f) best = q; }
@@ -301,7 +309,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb6/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb7/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
