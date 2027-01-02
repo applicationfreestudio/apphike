@@ -119,6 +119,18 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                 h.post(() -> js("AHC.httpCb(" + JSONObject.quote(id) + "," + fs + "," + JSONObject.quote(ft) + ")"));
             }).start();
         }
+        // présence des tuiles : spec "z,x,y;z,x,y…" → chaîne de 0/1
+        @JavascriptInterface public String have(String id, String spec) {
+            if (!id.matches("[a-z0-9]+")) return "";
+            StringBuilder sb = new StringBuilder();
+            for (String t : spec.split(";")) { if (t.isEmpty()) continue; String[] p = t.split(","); try { File f = tileFile(id, Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])); sb.append(f.exists() && f.length() > 0 ? '1' : '0'); } catch (Exception e) { sb.append('0'); } }
+            return sb.toString();
+        }
+        @JavascriptInterface public void dlTiles(String id, String spec, int th) {
+            java.util.ArrayList<int[]> L = new java.util.ArrayList<>();
+            for (String t : spec.split(";")) { if (t.isEmpty()) continue; String[] p = t.split(","); try { L.add(new int[]{Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2])}); } catch (Exception e) { } }
+            runDl(id, L, th);
+        }
         @JavascriptInterface public void dlCancel() { dlStop.set(true); }
         @JavascriptInterface public String offInfo() {
             JSONObject o = new JSONObject();
@@ -145,7 +157,15 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " AppHikeCarte");
         web.addJavascriptInterface(new Bridge(), "AHN");
-        web.setWebChromeClient(new android.webkit.WebChromeClient()); // boîtes confirm() de la page
+        web.setWebChromeClient(new android.webkit.WebChromeClient() { // boîtes confirm() + choix de fichier (GPX)
+            @Override public boolean onShowFileChooser(WebView v, android.webkit.ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fileCb != null) fileCb.onReceiveValue(null);
+                fileCb = cb;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT); i.addCategory(Intent.CATEGORY_OPENABLE); i.setType("*/*");
+                try { startActivityForResult(Intent.createChooser(i, "Ouvrir un fichier GPX"), 7); } catch (Exception e) { fileCb = null; cb.onReceiveValue(null); return false; }
+                return true;
+            }
+        });
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -200,6 +220,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                 String t = TPL.get(id);
                 if (t == null) throw new Exception("fond inconnu");
                 b = fetch(t.replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y));
+                // cache des tuiles affichées (autorisé par Thunderforest : « tiles may be cached on-device for offline use »)
+                try { f.getParentFile().mkdirs(); File tmp = new File(f.getPath() + ".v"); try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); } tmp.renameTo(f); } catch (Exception ignored) { }
             }
             return new WebResourceResponse(mime(b), null, new ByteArrayInputStream(b));
         } catch (Exception e) {
@@ -216,10 +238,17 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         if (dlRun) return;
         String t = TPL.get(id);
         if (t == null) { js("AHC.dl({err:'fond inconnu',fin:true})"); return; }
+        java.util.ArrayList<int[]> L = new java.util.ArrayList<>();
+        for (int z = z0; z <= z1; z++) { int x0 = tx(w, z), x1 = tx(e, z), y0 = ty(n, z), y1 = ty(s, z); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) L.add(new int[]{z, x, y}); }
+        runDl(id, L, th);
+    }
+
+    void runDl(String id, java.util.List<int[]> L, int th) {
+        if (dlRun) return;
+        String t = TPL.get(id);
+        if (t == null) { js("AHC.dl({err:'fond inconnu',fin:true})"); return; }
         dlRun = true; dlStop.set(false);
         new Thread(() -> {
-            java.util.ArrayList<int[]> L = new java.util.ArrayList<>();
-            for (int z = z0; z <= z1; z++) { int x0 = tx(w, z), x1 = tx(e, z), y0 = ty(n, z), y1 = ty(s, z); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) L.add(new int[]{z, x, y}); }
             final int tot = L.size(); AtomicInteger done = new AtomicInteger(), err = new AtomicInteger(), got = new AtomicInteger();
             final String[] lastErr = {""};
             ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, Math.min(4, th)));
@@ -241,6 +270,13 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             final String le = lastErr[0];
             h.post(() -> js("AHC.dl({id:'" + id + "',done:" + done.get() + ",tot:" + tot + ",err:" + err.get() + ",got:" + got.get() + ",stop:" + dlStop.get() + ",fin:true,msg:" + JSONObject.quote(le) + "})"));
         }).start();
+    }
+
+    android.webkit.ValueCallback<Uri[]> fileCb;
+
+    @Override protected void onActivityResult(int rc, int res, Intent d) {
+        super.onActivityResult(rc, res, d);
+        if (rc == 7 && fileCb != null) { fileCb.onReceiveValue(res == RESULT_OK && d != null && d.getData() != null ? new Uri[]{d.getData()} : null); fileCb = null; }
     }
 
     boolean hasPerm() { return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; }

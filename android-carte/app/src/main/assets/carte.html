@@ -40,6 +40,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #lbt{display:flex;gap:10px}
 #stat{padding:6px 10px;font-size:.78rem;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
 #stat .sl{display:flex;align-items:center;gap:6px}
+#trk{pointer-events:auto}
+#stat{pointer-events:auto}
 #stat svg{width:16px;height:16px;flex:none}
 #coord{display:none}
 #bat b{font-weight:700}
@@ -117,6 +119,7 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
     <div class="sl"><svg id="igps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/></svg><span id="tgps">GPS</span>
     <svg id="icmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:6px"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg><span id="tcmp">Boussole</span></div>
     <div class="sl" id="bat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg><span id="tbat">–</span></div>
+    <div class="sl" id="trk" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 18h6a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h6"/></svg><span id="ttrk"></span></div>
     <div class="sl" id="coord"></div>
   </div>
   <div id="lbt">
@@ -157,6 +160,16 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
   <div class="row2"><button class="p" id="offg">Télécharger la zone affichée</button><button class="t" id="offc" hidden>Arrêter</button></div>
   <div class="note" id="offp"></div></div>
   <div id="offl" class="note"></div>
+  <h3 style="margin:22px 0 4px;font-size:1.05rem">Tracé GPX et couverture hors ligne</h3>
+  <div class="row2" style="align-items:center"><label class="t" for="gpf" style="margin:0;display:inline-block;padding:10px 14px;border-radius:10px;border:1.5px solid var(--a);color:var(--a);font-weight:600">Ouvrir un GPX</label><input type="file" id="gpf" accept=".gpx,application/gpx+xml,application/xml,text/xml,*/*" hidden><button class="t" id="gpd" hidden>Retirer le tracé</button></div>
+  <div class="note" id="gpn">Affiche un tracé et, en surimpression, les tuiles du fond actuel présentes sur le téléphone (vert) ou manquantes (rouge) autour du tracé.</div>
+  <div id="gpo" hidden>
+  <label for="gpw">Largeur du couloir de chaque côté du tracé</label>
+  <select id="gpw"><option value="200">200 m</option><option value="500" selected>500 m</option><option value="1000">1 km</option><option value="2000">2 km</option></select>
+  <label class="ck" style="margin-top:12px"><input type="checkbox" id="gpc" checked>Afficher la couverture sur la carte</label>
+  <div class="note" id="gps"></div>
+  <div class="row2"><button class="p" id="gpg">Télécharger les tuiles manquantes</button></div>
+  <div class="note" id="gpgn"></div></div>
   <h3 style="margin:22px 0 4px;font-size:1.05rem">Économie d’énergie</h3>
   <label class="ck"><input type="checkbox" id="eco">Activer l’économie d’énergie</label>
   <div class="note">GPS toutes les 5 s au lieu de chaque seconde, boussole ralentie (et en pause quand la carte n’est pas orientée), carte assombrie et sans animation. Aussi avec le bouton feuille, en bas à gauche de la carte. La luminosité se règle avec le bouton soleil.</div>
@@ -203,7 +216,7 @@ function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();le
   if(N){N.setTpl(CURL,tpl);layer=L.tileLayer("https://tuiles.apphike/"+CURL+"/{z}/{x}/{y}",{maxNativeZoom:y.max,maxZoom:19})}
   else layer=L.tileLayer(tpl,{maxNativeZoom:y.max,maxZoom:19});
   let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN, ou le réseau.":y.tf?"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API, ou le réseau.":"Les tuiles ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.",2)});
-  layer.addTo(map);$("attr").innerHTML=y.att;$("styn").textContent=note;setTimeout(offUi,0)}
+  layer.addTo(map);$("attr").innerHTML=y.att;$("styn").textContent=note;setTimeout(()=>{offUi();if(typeof gpCov==="function"&&G.pts)gpCov()},0)}
 setLayer();
 
 /* marqueur : flèche (cap) + point + cercle de précision */
@@ -356,11 +369,12 @@ const fmtN=n=>n.toLocaleString("fr-FR"),fmtMo=b=>(b/1048576).toFixed(b<10485760?
 function offUi(){if(!$("offn"))return;const y=LY[CURL];$("offf").style.display=N?"":"none";
   if(!N){$("offn").textContent="Disponible dans l’app Android.";return}
   const zm=Math.min(+$("offz").value,y.max),Z=offZone(),n=offCount(Z,zm);
+  if(y.tf){$("offn").textContent="Thunderforest : pas de téléchargement de zone (interdit par l’offre gratuite). Chaque tuile affichée est gardée sur le téléphone et reste disponible hors ligne : parcours l’itinéraire aux zooms utiles. Le calque GPX montre ce qui manque.";$("offg").disabled=true}else
   $("offn").textContent=y.n+" · zone affichée à l’écran, zooms 10 à "+zm+" : environ "+fmtN(n)+" tuiles, ≈ "+fmtMo(n*y.kb*1024)+(n>y.cap?" · trop grand pour ce fond (max "+fmtN(y.cap)+" tuiles) : zoome sur une zone plus petite":"");$("offg").disabled=DL.run||n>y.cap;
   let inf={};try{inf=JSON.parse(N.offInfo())}catch(e){}const k=Object.keys(inf).filter(x=>LY[x]);const L2=$("offl");L2.innerHTML="";if(!k.length){L2.textContent="Aucune carte hors ligne sur ce téléphone.";return}
   k.forEach(x=>{const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px";d.innerHTML="<span>"+esc(LY[x].n)+" : "+fmtN(inf[x].n)+" tuiles, "+fmtMo(inf[x].b)+"</span>";const b=document.createElement("button");b.className="t";b.textContent="Supprimer";b.onclick=()=>{if(confirm("Supprimer les cartes hors ligne "+LY[x].n+" ?")){N.offClear(x);offUi()}};d.appendChild(b);L2.appendChild(d)})}
 $("offz").onchange=offUi;
-$("offg").onclick=()=>{if(!N||DL.run)return;const y=LY[CURL],zm=Math.min(+$("offz").value,y.max),Z=offZone(),n=offCount(Z,zm);if(n>y.cap)return;
+$("offg").onclick=()=>{if(!N||DL.run||LY[CURL].tf)return;const y=LY[CURL],zm=Math.min(+$("offz").value,y.max),Z=offZone(),n=offCount(Z,zm);if(n>y.cap)return;
   let msg="Télécharger "+y.n+" pour la zone affichée ?\n\n"+fmtN(n)+" tuiles (zooms 10 à "+zm+"), environ "+fmtMo(n*y.kb*1024)+" sur le téléphone. Les tuiles déjà présentes ne sont pas retéléchargées.";
   if(y.tf)msg+="\n\nAttention : Thunderforest interdit le pré-téléchargement avec l’offre gratuite « Hobby Project » et peut bloquer ta clé. Ce téléchargement utiliserait jusqu’à "+fmtN(n)+" tuiles de ton quota mensuel.";
   if(CURL==="otm")msg+="\n\nOpenTopoMap fonctionne avec des serveurs associatifs : téléchargement volontairement lent (2 connexions).";
@@ -368,9 +382,48 @@ $("offg").onclick=()=>{if(!N||DL.run)return;const y=LY[CURL],zm=Math.min(+$("off
   if(!confirm(msg))return;
   DL.run=true;DL.id=CURL;$("offc").hidden=false;$("offg").disabled=true;$("offp").textContent="Téléchargement…";N.keepOn(true);N.dlStart(CURL,Z.n,Z.s,Z.e,Z.w,10,zm,y.th)};
 $("offc").onclick=()=>{N&&N.dlCancel();$("offp").textContent="Arrêt en cours…"};
-AHC.dl=o=>{if(o.fin){DL.run=false;$("offc").hidden=true;N&&N.keepOn(LS.g("keep","1")==="1");$("offp").textContent=(o.stop?"Arrêté : ":"Terminé : ")+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles"+(o.err?" · "+fmtN(o.err)+" en échec"+(o.msg?" ("+o.msg+")":""):"")+".";$("offp").className="note "+(o.err?"q1":"q2");offUi();return}
+AHC.dl=o=>{if(o.fin){DL.run=false;setTimeout(gpCov,300);$("offc").hidden=true;N&&N.keepOn(LS.g("keep","1")==="1");$("offp").textContent=(o.stop?"Arrêté : ":"Terminé : ")+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles"+(o.err?" · "+fmtN(o.err)+" en échec"+(o.msg?" ("+o.msg+")":""):"")+".";$("offp").className="note "+(o.err?"q1":"q2");offUi();return}
   $("offp").className="note";$("offp").textContent="Téléchargement : "+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles ("+Math.round(100*o.done/o.tot)+" %)"+(o.err?" · "+o.err+" en échec":"")};
 map.on("moveend zoomend",()=>{if($("set").classList.contains("on"))offUi()});
+
+/* ----- tracé GPX et couverture hors ligne ----- */
+const G={pts:null,line:null,cov:null,z:+LS.g("gpz","16"),need:{},miss:{}};
+const covR=L.canvas({padding:.3});
+function tb(z,x,y){const n=1<<z,lon=x/n*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;return[lat,lon]}
+function corridor(z,w){const S2=new Set(),P=G.pts;if(!P||!P.length)return[];
+  const add=(lat,lon)=>{const tm=40075016*Math.cos(lat*Math.PI/180)/(1<<z),r=Math.ceil(w/tm),c=t2(lat,lon,z);for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++)S2.add((c[0]+dx)+","+(c[1]+dy))};
+  for(let i=0;i<P.length;i++){const a=P[i];add(a[0],a[1]);if(i){const b=P[i-1],dm=Math.hypot((a[0]-b[0])*111320,(a[1]-b[1])*111320*Math.cos(a[0]*Math.PI/180)),tm=40075016*Math.cos(a[0]*Math.PI/180)/(1<<z),k=Math.floor(dm/(tm/3));for(let j=1;j<k;j++)add(b[0]+(a[0]-b[0])*j/k,b[1]+(a[1]-b[1])*j/k)}}
+  return[...S2].map(s=>s.split(",").map(Number))}
+function gpZooms(){const mx=Math.min(LY[CURL].max,17),o=[];for(let z=12;z<=mx;z++)o.push(z);return o}
+function gpCov(){if(!G.pts)return;const w=+$("gpw").value||500,res={};
+  gpZooms().forEach(z=>{const T=corridor(z,w),h=N?N.have(CURL,T.map(t=>z+","+t[0]+","+t[1]).join(";")):"";let n=0;const miss=[];T.forEach((t,i)=>{if(h[i]==="1")n++;else miss.push(t)});res[z]={tot:T.length,ok:n,T,h};G.miss[z]=miss});
+  G.res=res;if(!res[G.z])G.z=gpZooms().slice(-1)[0];
+  const r=res[G.z],pc=r.tot?Math.round(100*r.ok/r.tot):0;$("trk").hidden=false;$("ttrk").innerHTML="Tracé z"+G.z+" : "+fmtN(r.ok)+"/"+fmtN(r.tot)+' <b class="'+(pc>=99?"q2":pc>=60?"q1":"q0")+'">'+pc+" %</b>";
+  $("gps").innerHTML=LY[CURL].n+" : "+gpZooms().map(z=>{const q=res[z],p=q.tot?Math.round(100*q.ok/q.tot):0;return"zoom "+z+" : "+fmtN(q.ok)+"/"+fmtN(q.tot)+" ("+p+" %)"}).join("<br>");
+  const y=LY[CURL];$("gpg").disabled=!N||DL.run||!!y.tf;$("gpgn").textContent=y.tf?"Thunderforest : pas de téléchargement automatique. Affiche les zones rouges sur la carte au zoom voulu pour les garder en cache.":"";
+  if(G.cov){map.removeLayer(G.cov);G.cov=null}
+  if($("gpc").checked){const lg=L.layerGroup();const T=r.T.slice(0,6000);T.forEach((t,i)=>{const a=tb(G.z,t[0],t[1]),b=tb(G.z,t[0]+1,t[1]+1),ok=r.h[i]==="1";
+    L.rectangle([a,b],{renderer:covR,weight:.6,color:ok?"#2f9e44":"#d6336c",fillColor:ok?"#2f9e44":"#d6336c",fillOpacity:ok?.14:.24,interactive:false}).addTo(lg)});G.cov=lg.addTo(map);if(G.line)G.line.bringToFront()}}
+function gpLoad(txt,fit){let P=[];try{const d=new DOMParser().parseFromString(txt,"application/xml");let E2=d.getElementsByTagName("trkpt");if(!E2.length)E2=d.getElementsByTagName("rtept");for(const e of E2){const la=+e.getAttribute("lat"),lo=+e.getAttribute("lon");if(isFinite(la)&&isFinite(lo))P.push([la,lo])}}catch(e){}
+  if(P.length<2){$("gpn").textContent="Aucun point de tracé trouvé dans ce fichier.";return false}
+  G.pts=P;if(G.line)map.removeLayer(G.line);G.line=L.polyline(P,{color:"#7048e8",weight:4,opacity:.9,interactive:false}).addTo(map);
+  let km=0;for(let i=1;i<P.length;i++)km+=map.distance(P[i-1],P[i])/1000;
+  $("gpn").textContent="Tracé : "+P.length+" points, "+km.toFixed(1).replace(".",",")+" km.";$("gpo").hidden=false;$("gpd").hidden=false;
+  if(fit){setFollow(false);map.fitBounds(G.line.getBounds(),{padding:[40,40],animate:false})}gpCov();return true}
+$("gpf").onchange=()=>{const f=$("gpf").files[0];if(!f)return;const r=new FileReader();r.onload=()=>{if(gpLoad(String(r.result),true)){try{if(r.result.length<3e6)localStorage.setItem("ahc-gpx",r.result)}catch(e){}}};r.readAsText(f);$("gpf").value=""};
+$("gpd").onclick=()=>{if(G.line)map.removeLayer(G.line);if(G.cov)map.removeLayer(G.cov);G.pts=G.line=G.cov=null;$("trk").hidden=true;$("gpo").hidden=true;$("gpd").hidden=true;$("gpn").textContent="Tracé retiré.";try{localStorage.removeItem("ahc-gpx")}catch(e){}};
+$("gpw").onchange=()=>{LS.s("gpw",$("gpw").value);gpCov()};$("gpw").value=LS.g("gpw","500");
+$("gpc").onchange=gpCov;
+$("trk").onclick=()=>{const zs=gpZooms();G.z=zs[(zs.indexOf(G.z)+1)%zs.length];LS.s("gpz",String(G.z));gpCov()};
+$("gpg").onclick=()=>{if(!N||DL.run||!G.res)return;const y=LY[CURL];if(y.tf)return;const zm=Math.min(+$("offz").value,y.max),L2=[];
+  for(let z=10;z<=zm;z++){const T=G.miss[z]||corridor(z,+$("gpw").value).filter(t=>N.have(CURL,z+","+t[0]+","+t[1])!=="1");T.forEach(t=>L2.push(z+","+t[0]+","+t[1]))}
+  if(!L2.length){$("gpgn").textContent="Rien à télécharger : le couloir est complet jusqu’au zoom "+zm+".";return}
+  if(L2.length>y.cap){$("gpgn").textContent="Trop de tuiles ("+fmtN(L2.length)+", max "+fmtN(y.cap)+") : réduis la largeur du couloir ou le zoom maximal (réglage « Détail jusqu’au zoom »).";return}
+  let msg="Télécharger les tuiles manquantes autour du tracé ?\n\n"+y.n+" : "+fmtN(L2.length)+" tuiles (zooms 10 à "+zm+", couloir de "+$("gpw").value+" m), environ "+fmtMo(L2.length*y.kb*1024)+".";
+  if(CURL==="otm")msg+="\n\nOpenTopoMap : téléchargement volontairement lent (2 connexions).";if(CURL==="scan25")msg+="\n\nLe SCAN 25 reste soumis à la licence IGN associée à ta clé.";
+  if(!confirm(msg))return;DL.run=true;$("offc").hidden=false;$("offg").disabled=true;$("gpg").disabled=true;$("gpgn").textContent="Téléchargement lancé (progression dans « Cartes hors ligne »).";N.keepOn(true);N.dlTiles(CURL,L2.join(";"),y.th)};
+let gpT=0;map.on("moveend",()=>{if(!G.pts)return;clearTimeout(gpT);gpT=setTimeout(gpCov,2500)});
+{const g=LS.g("gpx","");if(g)setTimeout(()=>gpLoad(g,false),0)}
 
 N&&N.keepOn(LS.g("keep","1")==="1");
 AHC.back=()=>{if($("srp").classList.contains("on")){srClose();return true}if($("set").classList.contains("on")){close();return true}if($("brp").classList.contains("on")){$("brp").classList.remove("on");return true}return false};
