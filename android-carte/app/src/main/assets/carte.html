@@ -36,7 +36,36 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 .fb{width:52px;height:52px;border-radius:50%;border:1px solid var(--ln);background:var(--card);color:var(--tx);box-shadow:0 2px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;padding:0}
 .fb svg{width:26px;height:26px}
 .fb.on{background:var(--a);color:#fff;border-color:var(--a)}
-#coord{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;font-size:.78rem;font-variant-numeric:tabular-nums;padding:6px 10px;white-space:nowrap;display:none}
+#lft{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);z-index:1000;display:flex;flex-direction:column;align-items:flex-start;gap:10px;max-width:calc(100% - 90px)}
+#lbt{display:flex;gap:10px}
+#stat{padding:6px 10px;font-size:.78rem;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+#stat .sl{display:flex;align-items:center;gap:6px}
+#stat svg{width:16px;height:16px;flex:none}
+#coord{display:none}
+#bat b{font-weight:700}
+#brp{display:none;align-items:center;gap:8px;padding:8px 10px}
+#brp.on{display:flex}
+#brp input{width:150px;accent-color:var(--a)}
+#brp button{font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:8px;border:1.5px solid var(--a);background:transparent;color:var(--a)}
+#brp button.on{background:var(--a);color:#fff}
+body.eco .leaflet-tile-pane{filter:brightness(.62) saturate(.8)}
+@media (prefers-color-scheme:dark){body.eco .leaflet-tile-pane{filter:brightness(.5) saturate(.7)}}
+body.eco .leaflet-fade-anim .leaflet-tile{transition:none}
+/* recherche */
+#srp{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:1500;display:none;flex-direction:column;gap:6px}
+#srp.on{display:flex}
+#srb{display:flex;gap:6px;align-items:center;padding:6px 6px 6px 12px}
+#srq{flex:1;border:0!important;padding:8px 4px!important;background:transparent!important;font-size:1.05rem!important}
+#srq:focus{outline:none}
+#srx{font:inherit;font-size:1.5rem;line-height:1;border:0;background:none;color:var(--mu);padding:4px 10px}
+#srl{max-height:55vh;overflow:auto;padding:4px 0}
+#srl:empty{display:none}
+.sri{display:block;width:100%;text-align:left;font:inherit;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--tx);padding:10px 14px}
+.sri:last-child{border-bottom:0}
+.sri small{display:block;color:var(--mu);font-size:.78rem;margin-top:2px}
+.srn{padding:10px 14px;color:var(--mu);font-size:.85rem}
+.pin{position:relative;width:0;height:0}
+.pin svg{position:absolute;left:-15px;top:-38px;width:30px;height:40px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))}
 /* marqueur */
 .me{position:relative;width:0;height:0}
 .me .ar{position:absolute;left:-22px;top:-22px;width:44px;height:44px;transform-origin:50% 50%}
@@ -66,7 +95,7 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 <div id="vp"><div id="rot"><div id="map"></div></div></div>
 
 <div id="hud">
-  <div class="box" id="hc" title="Touchez pour passer de la carte nord en haut à la carte orientée">
+  <div class="box" id="hc" title="Touchez pour remettre le nord en haut">
     <svg id="rose" viewBox="-50 -50 100 100" aria-hidden="true">
       <circle r="46" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/>
       <g id="rg">
@@ -81,8 +110,23 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 </div>
 <div class="box" id="warn"></div>
 
-<div class="box" id="coord"></div><div id="attr"></div>
+<div id="attr"></div>
+<div id="lft">
+  <div class="box" id="brp"><input type="range" id="brv" min="5" max="100" step="5" aria-label="Luminosité"><button id="bra">Auto</button></div>
+  <div class="box" id="stat">
+    <div class="sl"><svg id="igps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/></svg><span id="tgps">GPS</span>
+    <svg id="icmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:6px"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg><span id="tcmp">Boussole</span></div>
+    <div class="sl" id="bat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2"/></svg><span id="tbat">–</span></div>
+    <div class="sl" id="coord"></div>
+  </div>
+  <div id="lbt">
+    <button class="fb" id="be" aria-label="Économie d’énergie"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"/><path d="M2 21c0-3 1.9-5.4 5.1-6"/></svg></button>
+    <button class="fb" id="bl" aria-label="Luminosité"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+  </div>
+</div>
+<div id="srp"><div class="box" id="srb"><input type="text" id="srq" placeholder="Rechercher un lieu, un sommet, une adresse…" autocomplete="off" enterkeyhint="search"><button id="srx" aria-label="Fermer la recherche">×</button></div><div class="box" id="srl"></div></div>
 <div id="btns">
+  <button class="fb" id="bq" aria-label="Rechercher un lieu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
   <button class="fb" id="bo" aria-label="Carte orientée selon le cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 19 21 12 17 5 21Z"/></svg></button>
   <button class="fb on" id="bf" aria-label="Suivre ma position"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button>
   <button class="fb" id="bs" aria-label="Réglages"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></button>
@@ -113,6 +157,9 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
   <div class="row2"><button class="p" id="offg">Télécharger la zone affichée</button><button class="t" id="offc" hidden>Arrêter</button></div>
   <div class="note" id="offp"></div></div>
   <div id="offl" class="note"></div>
+  <h3 style="margin:22px 0 4px;font-size:1.05rem">Économie d’énergie</h3>
+  <label class="ck"><input type="checkbox" id="eco">Activer l’économie d’énergie</label>
+  <div class="note">GPS toutes les 5 s au lieu de chaque seconde, boussole ralentie (et en pause quand la carte n’est pas orientée), carte assombrie et sans animation. Aussi avec le bouton feuille, en bas à gauche de la carte. La luminosité se règle avec le bouton soleil.</div>
   <h3 style="margin:22px 0 4px;font-size:1.05rem">Affichage</h3>
   <label class="ck"><input type="checkbox" id="kon" checked>Garder l’écran allumé</label>
   <label class="ck"><input type="checkbox" id="crd">Afficher les coordonnées</label>
@@ -126,26 +173,37 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 "use strict";
 const $=id=>document.getElementById(id),N=window.AHN||null,DL={run:false};
 const LS={g(k,d){try{const v=localStorage.getItem("ahc-"+k);return v===null?d:v}catch(e){return d}},s(k,v){try{localStorage.setItem("ahc-"+k,v)}catch(e){}}};
-const S={lat:null,lon:null,acc:null,t:0,mag:null,decl:0,dok:false,macc:-1,shown:null,follow:true,orient:LS.g("orient","0")==="1",true_:LS.g("true","1")==="1"};
+const S={lat:null,lon:null,acc:null,t:0,mag:null,decl:0,dok:false,macc:-1,shown:null,follow:true,orient:LS.g("orient","0")==="1",rot:+LS.g("rot","0")||0,
+  true_:LS.g("true","1")==="1",eco:LS.g("eco","0")==="1",cmpOn:true,gpsQ:-1};
+const nrm=a=>((a%360)+360)%360,dif=(a,b)=>((b-a+540)%360)-180;
+const bearing=()=>S.orient?(S.shown||0):S.rot;
 
-/* ----- carte ----- */
+/* ----- fonds de carte ----- */
 const map=L.map("map",{zoomControl:false,attributionControl:false,touchZoom:"center",zoomSnap:.5,maxZoom:19,minZoom:3,worldCopyJump:true}).setView([LS.g("lat",45.0)*1,LS.g("lon",1.5)*1],LS.g("lat",null)?15:6);
 let layer=null;
 const TF='Cartes © <a href="https://www.thunderforest.com/">Thunderforest</a>, données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>';
 const OT='© <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, SRTM | style © <a href="https://opentopomap.org/">OpenTopoMap</a> (CC-BY-SA)';
-const IGN="https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
-const S25=k=>"https://data.geopf.fr/private/wmts?apikey="+encodeURIComponent(k)+"&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
 const IA='© <a href="https://www.ign.fr/">IGN</a> – Plan IGN, <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/">Licence Ouverte</a>',SA='© <a href="https://www.ign.fr/">IGN</a> – SCAN 25®';
-const OFF={ign:{n:"Plan IGN",max:19,kb:18},scan25:{n:"IGN SCAN 25",max:16,kb:35}};let CURL=null;
-function igLayer(id,tpl,max,att){if(N){N.setTpl(id,tpl);return L.tileLayer("https://tuiles.apphike/"+id+"/{z}/{x}/{y}",{maxNativeZoom:max,maxZoom:19,attribution:att})}return L.tileLayer(tpl,{maxNativeZoom:max,maxZoom:19,attribution:att})}
-function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();let st=LS.g("sty","outdoors");if(st==="scan25"&&!igk)st="ign_nokey";else if(!key&&!["otm","ign","scan25"].includes(st))st="otm_nokey";
-CURL=st==="ign"||st==="ign_nokey"?"ign":st==="scan25"?"scan25":null;
-if(layer)map.removeLayer(layer);
-if(CURL==="ign")layer=igLayer("ign",IGN,19,IA);else if(CURL==="scan25")layer=igLayer("scan25",S25(igk),16,SA);
-else if(st==="otm"||st==="otm_nokey"){layer=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{subdomains:"abc",maxNativeZoom:17,maxZoom:19,attribution:OT,crossOrigin:false})}
-else layer=L.tileLayer("https://tile.thunderforest.com/"+st+"/{z}/{x}/{y}{r}.png?apikey="+encodeURIComponent(key),{maxNativeZoom:22,maxZoom:19,attribution:TF});
-let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN (ou le réseau, ou télécharge la zone pour l’avoir hors ligne).":CURL?"Les tuiles IGN ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.":st==="otm"||st==="otm_nokey"?"Les tuiles OpenTopoMap ne se chargent pas : pas de réseau ?":"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API dans les réglages (ou le réseau).",2)});
-layer.addTo(map);$("attr").innerHTML=CURL==="ign"?IA:CURL==="scan25"?SA:st==="otm"||st==="otm_nokey"?OT:TF;$("styn").textContent=st==="otm_nokey"?"Sans clé Thunderforest, la carte utilisée est OpenTopoMap.":st==="ign_nokey"?"Sans clé IGN, la carte utilisée est Plan IGN.":"";setTimeout(offUi,0)}
+const WM=(lay,fmt)=>"https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER="+lay+"&STYLE=normal&FORMAT="+fmt+"&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}";
+/* max : zoom natif ; kb : taille moyenne estimée d'une tuile ; th : connexions simultanées ; cap : tuiles max par téléchargement */
+const LY={
+  tfoutdoors:{n:"Thunderforest Outdoors",tpl:k=>"https://tile.thunderforest.com/outdoors/{z}/{x}/{y}@2x.png?apikey="+encodeURIComponent(k),max:19,kb:55,th:2,cap:15000,att:TF,tf:1},
+  tflandscape:{n:"Thunderforest Landscape",tpl:k=>"https://tile.thunderforest.com/landscape/{z}/{x}/{y}@2x.png?apikey="+encodeURIComponent(k),max:19,kb:55,th:2,cap:15000,att:TF,tf:1},
+  tfcycle:{n:"Thunderforest OpenCycleMap",tpl:k=>"https://tile.thunderforest.com/cycle/{z}/{x}/{y}@2x.png?apikey="+encodeURIComponent(k),max:19,kb:55,th:2,cap:15000,att:TF,tf:1},
+  otm:{n:"OpenTopoMap",tpl:()=>"https://a.tile.opentopomap.org/{z}/{x}/{y}.png",max:17,kb:30,th:2,cap:8000,att:OT},
+  ign:{n:"Plan IGN",tpl:()=>WM("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2","image/png"),max:19,kb:18,th:4,cap:30000,att:IA},
+  scan25:{n:"IGN SCAN 25",tpl:k=>"https://data.geopf.fr/private/wmts?apikey="+encodeURIComponent(k)+"&SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&STYLE=normal&FORMAT=image/jpeg&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}",max:16,kb:35,th:4,cap:30000,att:SA}};
+const STY2ID={outdoors:"tfoutdoors",landscape:"tflandscape",cycle:"tfcycle",otm:"otm",ign:"ign",scan25:"scan25"};
+let CURL=null;
+function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();let st=LS.g("sty","outdoors"),note="";
+  if(st==="scan25"&&!igk){st="ign";note="Sans clé IGN, la carte utilisée est Plan IGN."}
+  else if(["outdoors","landscape","cycle"].includes(st)&&!key){st="otm";note="Sans clé Thunderforest, la carte utilisée est OpenTopoMap."}
+  CURL=STY2ID[st];const y=LY[CURL],tpl=y.tpl(CURL==="scan25"?igk:key);
+  if(layer)map.removeLayer(layer);
+  if(N){N.setTpl(CURL,tpl);layer=L.tileLayer("https://tuiles.apphike/"+CURL+"/{z}/{x}/{y}",{maxNativeZoom:y.max,maxZoom:19})}
+  else layer=L.tileLayer(tpl,{maxNativeZoom:y.max,maxZoom:19});
+  let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN, ou le réseau.":y.tf?"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API, ou le réseau.":"Les tuiles ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.",2)});
+  layer.addTo(map);$("attr").innerHTML=y.att;$("styn").textContent=note;setTimeout(offUi,0)}
 setLayer();
 
 /* marqueur : flèche (cap) + point + cercle de précision */
@@ -156,91 +214,167 @@ let mk=null,circ=null;
 function sizeRot(){const w=innerWidth,h=innerHeight,d=Math.ceil(Math.hypot(w,h));const r=$("rot");r.style.width=d+"px";r.style.height=d+"px";r.style.marginLeft=-d/2+"px";r.style.marginTop=-d/2+"px";map.invalidateSize(false)}
 sizeRot();addEventListener("resize",sizeRot);
 
-/* ----- boussole ----- */
+/* ----- boussole et rotation de la carte ----- */
 const CARD=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
-const nrm=a=>((a%360)+360)%360,dif=(a,b)=>((b-a+540)%360)-180;
-function capNow(){if(S.mag===null)return null;return nrm(S.mag+(S.true_&&S.dok?S.decl:0))}
-function frame(){const c=capNow();if(c!==null){S.shown=S.shown===null?c:nrm(S.shown+dif(S.shown,c)*.22);const v=S.shown,r=Math.round(v)%360;
-$("cap").firstChild.nodeValue=r+"°";$("cap").lastChild.textContent=CARD[Math.round(v/22.5)%16];
-$("rg").setAttribute("transform","rotate("+(-v).toFixed(1)+")");
-const ar=$("mar");if(ar)ar.style.transform="rotate("+v.toFixed(1)+"deg)";
-$("rot").style.transform=S.orient?"rotate("+(-v).toFixed(1)+"deg)":"none"}
-requestAnimationFrame(frame)}
+function capNow(){if(S.mag===null||!S.cmpOn)return null;return nrm(S.mag+(S.true_&&S.dok?S.decl:0))}
+let lastB=null,dragL=null;
+function frame(){const c=capNow();
+  if(c!==null){S.shown=S.shown===null||S.eco?c:nrm(S.shown+dif(S.shown,c)*.22);const v=S.shown;
+    $("cap").firstChild.nodeValue=Math.round(v)%360+"°";$("cap").lastChild.textContent=CARD[Math.round(v/22.5)%16];
+    $("rg").setAttribute("transform","rotate("+(-v).toFixed(1)+")");const ar=$("mar");if(ar){ar.style.display="";ar.style.transform="rotate("+v.toFixed(1)+"deg)"}}
+  else if(!S.cmpOn){const ar=$("mar");if(ar)ar.style.display="none"}
+  const b=bearing(),bs=b.toFixed(1);if(bs!==lastB){lastB=bs;$("rot").style.transform=Math.abs(dif(0,b))<.05?"none":"rotate("+(-b).toFixed(1)+"deg)"}
+  const free=!S.orient&&Math.abs(dif(0,S.rot))<.05;if(free!==dragL){dragL=free;if(free)map.dragging.enable();else map.dragging.disable()}
+  if(S.eco)setTimeout(()=>requestAnimationFrame(frame),200);else requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-function capInfo(){const q=S.macc;const t=S.true_&&S.dok?"cap vrai · décl. "+(S.decl>=0?"+":"")+S.decl.toFixed(1).replace(".",",")+"°":S.true_?"cap magnétique (déclinaison à la 1re position)":"cap magnétique";
-$("capm").textContent=t+(q===0||q===1?" · précision faible":"");$("capm").className=q===0||q===1?"q1":"";
-if(q===0||q===1)warn("Boussole peu fiable : décris plusieurs « 8 » dans l’air avec le téléphone, loin des objets métalliques et aimants (coque aimantée, voiture…).",1);else if(WK===1)warn("")}
+function capInfo(){const q=S.macc;
+  if(!S.cmpOn){$("cap").firstChild.nodeValue="–";$("cap").lastChild.textContent="";$("capm").textContent="boussole en pause";$("capm").className="";statUi();return}
+  const t=S.true_&&S.dok?"cap vrai · décl. "+(S.decl>=0?"+":"")+S.decl.toFixed(1).replace(".",",")+"°":S.true_?"cap magnétique (déclinaison à la 1re position)":"cap magnétique";
+  $("capm").textContent=t+(q===0||q===1?" · précision faible":"");$("capm").className=q===0||q===1?"q1":"";
+  if(q===0||q===1)warn("Boussole peu fiable : décris plusieurs « 8 » dans l’air avec le téléphone, loin des objets métalliques et aimants (coque aimantée, voiture…).",1);else if(WK===1)warn("");statUi()}
 
 /* ----- avertissements ----- */
 let WK=0;function warn(t,k,btn){const w=$("warn");WK=t?k||2:0;w.innerHTML="";if(!t){w.classList.remove("on");return}w.textContent=t;if(btn){const b=document.createElement("button");b.className="t";b.textContent=btn[0];b.onclick=btn[1];w.appendChild(document.createElement("br"));w.appendChild(b)}w.classList.add("on")}
+
+/* ----- voyants GPS / boussole, batterie ----- */
+function statUi(){const g=S.gpsQ,gc=g<0?"q0":g===2?"q2":g===1?"q1":"q0";$("igps").setAttribute("class",gc);
+  $("tgps").textContent=S.lat===null?"pas de fix":S.acc>=0?"± "+Math.round(S.acc)+" m":"fix";$("tgps").className=gc;
+  const q=S.macc,cc=!S.cmpOn?"":q===3?"q2":q===2?"q1":q>=0?"q0":"";$("icmp").setAttribute("class",cc);$("icmp").style.opacity=S.cmpOn?1:.4;
+  $("tcmp").textContent=!S.cmpOn?"pause":q===3?"calibrée":q===2?"moyenne":q>=0?"à calibrer":"…";$("tcmp").className=cc}
+const BT={cur:[],pct:[]};
+function hm(h){if(!(h>0)||!isFinite(h))return"";const m=Math.round(h*60);return m>=60?Math.floor(m/60)+" h "+String(m%60).padStart(2,"0"):m+" min"}
 
 /* ----- interface native ----- */
 window.AHC={
   perm(ok,gps){if(!ok)warn("App Hike Carte a besoin de la localisation pour afficher ta position.",3,["Autoriser",()=>{N&&N.askPerm();setTimeout(()=>N&&N.openSettings(),1500)}]);else if(!gps)warn("Le GPS du téléphone est désactivé : active la localisation.",3);else if(WK===3)warn("")},
   loc(o){S.lat=o.lat;S.lon=o.lon;S.acc=o.acc;S.t=Date.now();if(typeof o.decl==="number"){S.decl=o.decl;S.dok=true}
     const ll=[o.lat,o.lon];if(!mk){mk=L.marker(ll,{icon,interactive:false,keyboard:false,zIndexOffset:1000}).addTo(map);circ=L.circle(ll,{radius:Math.max(o.acc,1),color:"#1a73e8",weight:1,fillOpacity:.1,interactive:false}).addTo(map);if(S.follow)map.setView(ll,Math.max(map.getZoom(),15),{animate:false})}
-    else{mk.setLatLng(ll);circ.setLatLng(ll);circ.setRadius(Math.max(o.acc,1));if(S.follow)map.panTo(ll,{animate:true,duration:.5})}
+    else{mk.setLatLng(ll);circ.setLatLng(ll);circ.setRadius(Math.max(o.acc,1));if(S.follow)map.panTo(ll,{animate:!S.eco,duration:.5})}
     const me=$("me");if(me)me.classList.toggle("stale",!!o.old);
     if(typeof o.alt==="number"){$("alt").firstChild.nodeValue=Math.round(o.alt)+" ";$("alt").title=o.altk==="msl"?"Altitude GPS au-dessus du niveau de la mer":"Altitude GPS sur l’ellipsoïde WGS84 (non corrigée du géoïde)"}
     const a=o.acc>=0?Math.round(o.acc):null,va=typeof o.vacc==="number"?Math.round(o.vacc):null;
     const sat=o.satu>=0&&o.sat>0?" · "+o.satu+"/"+o.sat+" sat":"";
     $("acc").textContent=(o.old?"Dernière position connue":(a!==null?"± "+a+" m":"")+(va!==null?" · alt ± "+va+" m":""))+(o.old?"":sat)+(o.altk==="ell"&&!o.old?" · alt. ellipsoïde":"");
-    $("acc").className=o.old?"q0":a===null?"":a<=10?"q2":a<=30?"q1":"q0";
+    S.gpsQ=o.old?-1:a===null?0:a<=10?2:a<=30?1:0;$("acc").className=o.old?"q0":a===null?"":a<=10?"q2":a<=30?"q1":"q0";
     $("coord").textContent=o.lat.toFixed(5).replace(".",",")+"  "+o.lon.toFixed(5).replace(".",",");
-    LS.s("lat",o.lat.toFixed(5));LS.s("lon",o.lon.toFixed(5))},
-  head(mag,decl,acc,dok){S.mag=mag;if(dok){S.decl=decl;S.dok=true}S.macc=acc;if(!capInfo.t||Date.now()-capInfo.t>800){capInfo.t=Date.now();capInfo()}},
+    LS.s("lat",o.lat.toFixed(5));LS.s("lon",o.lon.toFixed(5));statUi();if($("set").classList.contains("on"))offUi()},
+  head(mag,decl,acc,dok){if(!S.cmpOn)return;S.mag=mag;if(dok){S.decl=decl;S.dok=true}S.macc=acc;if(!capInfo.t||Date.now()-capInfo.t>800){capInfo.t=Date.now();capInfo()}},
+  /* pct : %, cur : courant instantané (µA), cc : charge restante (µAh), chg : en charge */
+  bat(pct,cur,cc,chg,mv){const now=Date.now();let I=Math.abs(cur);if(I>0&&I<20000)I*=1000;
+    if(chg){BT.cur=[];BT.pct=[];$("tbat").innerHTML="<b>"+Math.round(pct)+" %</b> · en charge";return}
+    if(I>0){BT.cur.push(I);if(BT.cur.length>6)BT.cur.shift()}
+    BT.pct.push([now,pct]);BT.pct=BT.pct.filter(p=>now-p[0]<3600e3);
+    const Im=BT.cur.length?BT.cur.reduce((u,x)=>u+x,0)/BT.cur.length:0,mA=Math.round(Im/1000);
+    let h=0;if(Im>0&&cc>0)h=cc/Im;else{const p0=BT.pct[0];if(p0&&now-p0[0]>300e3&&p0[1]-pct>=1)h=pct/((p0[1]-pct)/((now-p0[0])/3600e3))}
+    const lv=!mA?"":mA<250?"faible":mA<600?"moyenne":"forte",lc=mA<250?"q2":mA<600?"q1":"q0";
+    $("tbat").innerHTML="<b>"+Math.round(pct)+" %</b>"+(h?" · ≈ "+hm(h):" · calcul…")+(mA?' · <span class="'+lc+'">'+mA+" mA, conso "+lv+"</span>":"")},
   err(m){warn("Localisation : "+m,2)},
-  theme(){}
+  theme(){},
+  httpCb(id,st,t){const f=HCB[id];delete HCB[id];if(f)f(st,t)}
 };
+const HCB={};let HN=0;
+function httpGet(url){return new Promise(res=>{if(N){const id="r"+(++HN);HCB[id]=(st,t)=>res({st,t});N.http(id,url)}else fetch(url).then(r=>r.text().then(t=>res({st:r.status,t}))).catch(e=>res({st:0,t:String(e)}))})}
 
 /* ----- boutons ----- */
-function setFollow(f){S.follow=f;$("bf").classList.toggle("on",f);if(f&&S.lat!==null)map.setView([S.lat,S.lon],Math.max(map.getZoom(),15))}
-function setOrient(o){S.orient=o;LS.s("orient",o?"1":"0");$("bo").classList.toggle("on",o);if(o){map.dragging.disable()}else{map.dragging.enable();$("rot").style.transform="none"}}
+function setFollow(f){S.follow=f;$("bf").classList.toggle("on",f);if(f&&S.lat!==null)map.setView([S.lat,S.lon],Math.max(map.getZoom(),15),{animate:!S.eco})}
+function cmpSync(){const on=!S.eco||S.orient;if(on!==S.cmpOn){S.cmpOn=on;N&&N.compass(on);if(!on){S.mag=null;S.shown=null}capInfo()}}
+function setOrient(o){if(!o&&S.orient){S.rot=0}S.orient=o;LS.s("orient",o?"1":"0");$("bo").classList.toggle("on",o);cmpSync();if(o)setFollow(true)}
 map.on("dragstart",()=>{if(S.follow)setFollow(false)});
 $("bf").onclick=()=>setFollow(true);
 $("bo").onclick=()=>setOrient(!S.orient);
-$("hc").onclick=()=>setOrient(!S.orient);
-setOrient(S.orient);
-/* réglages */
-$("bs").onclick=()=>{$("key").value=LS.g("key","");$("igk").value=LS.g("igk","");offUi();$("sty").value=LS.g("sty","outdoors");$("kon").checked=LS.g("keep","1")==="1";$("crd").checked=LS.g("crd","0")==="1";$("tn").checked=S.true_;
-  $("info").textContent="App Hike Carte "+(N?N.version():"(aperçu)")+(N&&!N.hasCompass()?" · aucune boussole détectée sur ce téléphone":"");$("set").classList.add("on")};
+$("hc").onclick=()=>{S.orient=false;$("bo").classList.remove("on");LS.s("orient","0");S.rot=0;LS.s("rot","0");cmpSync()};
+$("bo").classList.toggle("on",S.orient);if(S.orient)setFollow(true);
+
+/* ----- gestes sur la carte tournée : déplacement à un doigt, rotation à deux doigts ----- */
+let TD=null,R2=null;
+const ang2=e=>Math.atan2(e.touches[1].clientY-e.touches[0].clientY,e.touches[1].clientX-e.touches[0].clientX)*180/Math.PI;
+$("vp").addEventListener("touchstart",e=>{
+  if(e.touches.length===2){TD=null;R2={a0:ang2(e),on:false};return}
+  R2=null;if(e.touches.length!==1||map.dragging.enabled()){TD=null;return}TD={x:e.touches[0].clientX,y:e.touches[0].clientY,mv:false}},{passive:true});
+$("vp").addEventListener("touchmove",e=>{
+  if(R2&&e.touches.length===2){const a=ang2(e),da=dif(R2.a0,a);
+    if(!R2.on){if(Math.abs(da)<12)return;R2.on=true;if(S.orient){S.rot=S.shown||0;S.orient=false;$("bo").classList.remove("on");LS.s("orient","0");cmpSync()}R2.base=S.rot;R2.a0=a;return}
+    S.rot=nrm(R2.base-da);return}
+  if(!TD)return;if(e.touches.length!==1){TD=null;return}const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-TD.x,dy=y-TD.y;if(!TD.mv&&Math.hypot(dx,dy)<6)return;
+  if(!TD.mv){TD.mv=true;if(S.follow)setFollow(false)}TD.x=x;TD.y=y;const a=bearing()*Math.PI/180,mx=dx*Math.cos(a)-dy*Math.sin(a),my=dx*Math.sin(a)+dy*Math.cos(a);map.panBy([-mx,-my],{animate:false})},{passive:true});
+$("vp").addEventListener("touchend",e=>{if(e.touches.length<2&&R2){if(R2.on)LS.s("rot",S.rot.toFixed(1));R2=null}if(!e.touches.length)TD=null},{passive:true});
+
+/* ----- économie d'énergie et luminosité ----- */
+function setEco(on){S.eco=on;LS.s("eco",on?"1":"0");document.body.classList.toggle("eco",on);$("be").classList.toggle("on",on);$("eco").checked=on;N&&N.setEco(on);map.options.zoomAnimation=!on;map.options.fadeAnimation=!on;cmpSync()}
+$("be").onclick=()=>setEco(!S.eco);
+$("eco").onchange=()=>setEco($("eco").checked);
+function brApply(){const v=+LS.g("bright","-1");$("bra").classList.toggle("on",v<0);$("brv").value=v<0?50:Math.round(v*100);$("bl").classList.toggle("on",v>=0);N&&N.setBright(v)}
+$("bl").onclick=()=>$("brp").classList.toggle("on");
+$("brv").oninput=()=>{LS.s("bright",String(+$("brv").value/100));brApply()};
+$("bra").onclick=()=>{LS.s("bright","-1");brApply()};
+map.on("click",()=>$("brp").classList.remove("on"));
+brApply();setEco(S.eco);
+
+/* ----- recherche de lieu : IGN (France) puis OpenStreetMap ----- */
+let pin=null,sqT=0,sqN=0;
+const pinIcon=L.divIcon({className:"",iconSize:[0,0],html:'<div class="pin"><svg viewBox="0 0 30 40"><path d="M15 1C7.3 1 1 7 1 14.6 1 24.5 15 39 15 39s14-14.5 14-24.4C29 7 22.7 1 15 1Z" fill="#d9822b" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14.5" r="5" fill="#fff"/></svg></div>'});
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function srOpen(){$("srp").classList.add("on");$("hud").style.visibility="hidden";$("warn").style.visibility="hidden";$("srq").focus();$("brp").classList.remove("on")}
+function srClose(){$("srp").classList.remove("on");$("hud").style.visibility="";$("warn").style.visibility="";$("srq").blur()}
+function srShow(L2,msg){const el=$("srl");el.innerHTML="";if(msg){el.innerHTML='<div class="srn">'+esc(msg)+"</div>"}
+  L2.forEach(r=>{const b=document.createElement("button");b.className="sri";b.innerHTML=esc(r.n)+"<small>"+esc(r.d)+"</small>";b.onclick=()=>srGo(r);el.appendChild(b)})}
+function srGo(r){srClose();if(pin)map.removeLayer(pin);pin=L.marker([r.lat,r.lon],{icon:pinIcon,keyboard:false}).addTo(map).bindTooltip(esc(r.n),{permanent:true,direction:"top",offset:[0,-40]});pin.on("click",()=>{map.removeLayer(pin);pin=null});
+  setFollow(false);map.setView([r.lat,r.lon],Math.max(map.getZoom(),14),{animate:false})}
+const OSMT={peak:"sommet",saddle:"col",alpine_hut:"refuge",wilderness_hut:"cabane",shelter:"abri",village:"village",town:"ville",city:"ville",hamlet:"hameau",lake:"lac",water:"plan d’eau",river:"rivière",stream:"ruisseau",waterfall:"cascade",glacier:"glacier",valley:"vallée",ridge:"crête",mountain_range:"massif",parking:"parking",camp_site:"camping",viewpoint:"point de vue",spring:"source",cave_entrance:"grotte",administrative:"commune",residential:"rue",tertiary:"route",secondary:"route",primary:"route",path:"sentier",footway:"chemin",track:"piste"};
+const near=(a,b)=>Math.abs(a.lat-b.lat)<.02&&Math.abs(a.lon-b.lon)<.02;
+async function srIgn(q){const u="https://data.geopf.fr/geocodage/completion?text="+encodeURIComponent(q)+"&type=PositionOfInterest,StreetAddress&maximumResponses=8";
+  const r=await httpGet(u);if(r.st!==200)return null;try{const j=JSON.parse(r.t);return(j.results||[]).filter(x=>isFinite(x.x)&&isFinite(x.y)).map(x=>({lat:+x.y,lon:+x.x,n:x.fulltext||((x.names&&x.names[0])||x.street||x.city),d:[x.poiType&&x.poiType.length?x.poiType[x.poiType.length-1]:(x.kind==="street"||x.kind==="housenumber"?"adresse":x.kind),x.zipcode&&x.city?x.zipcode+" "+x.city:x.city,"IGN"].filter(Boolean).join(" · ")}))}catch(e){return null}}
+async function srOsm(q){const u="https://nominatim.openstreetmap.org/search?q="+encodeURIComponent(q)+"&format=jsonv2&limit=6&accept-language=fr";
+  const r=await httpGet(u);if(r.st!==200)return null;try{return JSON.parse(r.t).map(x=>({lat:+x.lat,lon:+x.lon,n:x.name||String(x.display_name).split(",")[0],d:[x.type&&x.type!=="yes"?(OSMT[x.type]||x.type.replace(/_/g," ")):"",String(x.display_name).split(",").slice(1,4).join(",").trim(),"OSM"].filter(Boolean).join(" · ")}))}catch(e){return null}}
+async function srRun(q,full){const k=++sqN;q=q.trim();if(q.length<3){srShow([]);return}
+  const a=await srIgn(q);if(k!==sqN)return;let L2=a||[];srShow(L2,!full?(L2.length?"":"Entrée pour chercher aussi dans OpenStreetMap (monde)"):"Recherche OpenStreetMap…");
+  if(!full)return;const b=await srOsm(q);if(k!==sqN)return;
+  (b||[]).forEach(x=>{if(!L2.some(y=>near(x,y)))L2.push(x)});srShow(L2,L2.length?"":a===null&&b===null?"Recherche impossible : pas de réseau ?":"Aucun lieu trouvé.")}
+$("bq").onclick=srOpen;$("srx").onclick=srClose;
+$("srq").oninput=()=>{clearTimeout(sqT);sqT=setTimeout(()=>srRun($("srq").value,false),350)};
+$("srq").onkeydown=e=>{if(e.key==="Enter"){clearTimeout(sqT);srRun($("srq").value,true);$("srq").blur()}};
+
+/* ----- réglages ----- */
+$("bs").onclick=()=>{$("key").value=LS.g("key","");$("igk").value=LS.g("igk","");$("sty").value=LS.g("sty","outdoors");$("kon").checked=LS.g("keep","1")==="1";$("crd").checked=LS.g("crd","0")==="1";$("tn").checked=S.true_;$("eco").checked=S.eco;
+  $("info").textContent="App Hike Carte "+(N?N.version():"(aperçu)")+(N&&!N.hasCompass()?" · aucune boussole détectée sur ce téléphone":"");offUi();$("set").classList.add("on")};
 const close=()=>{$("set").classList.remove("on")};
 $("x").onclick=close;$("set").onclick=e=>{if(e.target.id==="set")close()};
-$("key").onchange=()=>{LS.s("key",$("key").value.trim());if($("key").value.trim()&&$("sty").value==="otm"){$("sty").value="outdoors";LS.s("sty","outdoors")}setLayer()};
+$("key").onchange=()=>{LS.s("key",$("key").value.trim());if($("key").value.trim()&&!["outdoors","landscape","cycle"].includes($("sty").value)){$("sty").value="outdoors";LS.s("sty","outdoors")}setLayer()};
 $("sty").onchange=()=>{LS.s("sty",$("sty").value);setLayer()};
 $("igk").onchange=()=>{LS.s("igk",$("igk").value.trim());if($("igk").value.trim()){$("sty").value="scan25";LS.s("sty","scan25")}setLayer()};
 $("kon").onchange=()=>{LS.s("keep",$("kon").checked?"1":"0");N&&N.keepOn($("kon").checked)};
-$("crd").onchange=()=>{LS.s("crd",$("crd").checked?"1":"0");$("coord").style.display=$("crd").checked?"block":"none"};
+$("crd").onchange=()=>{LS.s("crd",$("crd").checked?"1":"0");$("coord").style.display=$("crd").checked?"flex":"none"};
 $("tn").onchange=()=>{S.true_=$("tn").checked;LS.s("true",S.true_?"1":"0");capInfo()};
-$("coord").style.display=LS.g("crd","0")==="1"?"block":"none";
-/* ----- cartes hors ligne (fonds IGN) ----- */
+$("coord").style.display=LS.g("crd","0")==="1"?"flex":"none";
+
+/* ----- cartes hors ligne (tous les fonds) ----- */
 const t2=(lat,lon,z)=>{const n=1<<z,r=lat*Math.PI/180;return[Math.floor((lon+180)/360*n),Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n)]};
-function offZone(){const c=map.getCenter(),sz=map.getSize(),d=Math.min(innerWidth,innerHeight)/2,z=map.getZoom(),p=map.project(c,z);
-  const a=map.unproject(p.subtract([innerWidth/2,innerHeight/2]),z),b=map.unproject(p.add([innerWidth/2,innerHeight/2]),z);
-  const ang=S.orient&&S.shown!==null?Math.abs(Math.sin(S.shown*Math.PI/90)):0;const pad=ang>0.01?Math.hypot(innerWidth,innerHeight)/2:0;
-  if(pad){const a2=map.unproject(p.subtract([pad,pad]),z),b2=map.unproject(p.add([pad,pad]),z);return{n:a2.lat,w:a2.lng,s:b2.lat,e:b2.lng}}return{n:a.lat,w:a.lng,s:b.lat,e:b.lng}}
+function offZone(){const z=map.getZoom(),p=map.project(map.getCenter(),z),b=bearing(),pad=Math.abs(dif(0,b))>.5?Math.hypot(innerWidth,innerHeight)/2:0;
+  const hx=pad||innerWidth/2,hy=pad||innerHeight/2,a=map.unproject(p.subtract([hx,hy]),z),c=map.unproject(p.add([hx,hy]),z);return{n:a.lat,w:a.lng,s:c.lat,e:c.lng}}
 function offCount(Z,z1){let n=0;for(let z=10;z<=z1;z++){const a=t2(Z.n,Z.w,z),b=t2(Z.s,Z.e,z);n+=(b[0]-a[0]+1)*(b[1]-a[1]+1)}return n}
 const fmtN=n=>n.toLocaleString("fr-FR"),fmtMo=b=>(b/1048576).toFixed(b<10485760?1:0).replace(".",",")+" Mo";
-function offUi(){if(!$("offn"))return;const o=CURL?OFF[CURL]:null;$("offf").style.display=o&&N?"":"none";
-  if(!N)$("offn").textContent="Disponible dans l’app Android.";else if(!o)$("offn").textContent="Disponible avec les fonds IGN (Plan IGN, SCAN 25) : ces données peuvent être stockées sur le téléphone. Choisis un fond IGN ci-dessus.";
-  else{const zm=Math.min(+$("offz").value,o.max),Z=offZone(),n=offCount(Z,zm);$("offn").textContent=o.n+" · zone affichée à l’écran, zooms 10 à "+zm+" : environ "+fmtN(n)+" tuiles, ≈ "+fmtMo(n*o.kb*1024)+(n>30000?" · trop grand : zoome sur une zone plus petite":"");$("offg").disabled=DL.run||n>30000}
-  if(N){let inf={};try{inf=JSON.parse(N.offInfo())}catch(e){}const k=Object.keys(inf).filter(x=>OFF[x]);const L2=$("offl");L2.innerHTML="";if(!k.length){L2.textContent="Aucune carte hors ligne sur ce téléphone.";return}
-    k.forEach(x=>{const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px";d.innerHTML="<span>"+OFF[x].n+" : "+fmtN(inf[x].n)+" tuiles, "+fmtMo(inf[x].b)+"</span>";const b=document.createElement("button");b.className="t";b.textContent="Supprimer";b.onclick=()=>{if(confirm("Supprimer les cartes hors ligne "+OFF[x].n+" ?")){N.offClear(x);offUi()}};d.appendChild(b);L2.appendChild(d)})}}
+function offUi(){if(!$("offn"))return;const y=LY[CURL];$("offf").style.display=N?"":"none";
+  if(!N){$("offn").textContent="Disponible dans l’app Android.";return}
+  const zm=Math.min(+$("offz").value,y.max),Z=offZone(),n=offCount(Z,zm);
+  $("offn").textContent=y.n+" · zone affichée à l’écran, zooms 10 à "+zm+" : environ "+fmtN(n)+" tuiles, ≈ "+fmtMo(n*y.kb*1024)+(n>y.cap?" · trop grand pour ce fond (max "+fmtN(y.cap)+" tuiles) : zoome sur une zone plus petite":"");$("offg").disabled=DL.run||n>y.cap;
+  let inf={};try{inf=JSON.parse(N.offInfo())}catch(e){}const k=Object.keys(inf).filter(x=>LY[x]);const L2=$("offl");L2.innerHTML="";if(!k.length){L2.textContent="Aucune carte hors ligne sur ce téléphone.";return}
+  k.forEach(x=>{const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px";d.innerHTML="<span>"+esc(LY[x].n)+" : "+fmtN(inf[x].n)+" tuiles, "+fmtMo(inf[x].b)+"</span>";const b=document.createElement("button");b.className="t";b.textContent="Supprimer";b.onclick=()=>{if(confirm("Supprimer les cartes hors ligne "+LY[x].n+" ?")){N.offClear(x);offUi()}};d.appendChild(b);L2.appendChild(d)})}
 $("offz").onchange=offUi;
-$("offg").onclick=()=>{if(!CURL||!N)return;const o=OFF[CURL],zm=Math.min(+$("offz").value,o.max),Z=offZone();DL.run=true;DL.id=CURL;$("offc").hidden=false;$("offg").disabled=true;$("offp").textContent="Téléchargement…";N.keepOn(true);N.dlStart(CURL,Z.n,Z.s,Z.e,Z.w,10,zm)};
+$("offg").onclick=()=>{if(!N||DL.run)return;const y=LY[CURL],zm=Math.min(+$("offz").value,y.max),Z=offZone(),n=offCount(Z,zm);if(n>y.cap)return;
+  let msg="Télécharger "+y.n+" pour la zone affichée ?\n\n"+fmtN(n)+" tuiles (zooms 10 à "+zm+"), environ "+fmtMo(n*y.kb*1024)+" sur le téléphone. Les tuiles déjà présentes ne sont pas retéléchargées.";
+  if(y.tf)msg+="\n\nAttention : Thunderforest interdit le pré-téléchargement avec l’offre gratuite « Hobby Project » et peut bloquer ta clé. Ce téléchargement utiliserait jusqu’à "+fmtN(n)+" tuiles de ton quota mensuel.";
+  if(CURL==="otm")msg+="\n\nOpenTopoMap fonctionne avec des serveurs associatifs : téléchargement volontairement lent (2 connexions).";
+  if(CURL==="scan25")msg+="\n\nLe SCAN 25 reste soumis à la licence IGN associée à ta clé.";
+  if(!confirm(msg))return;
+  DL.run=true;DL.id=CURL;$("offc").hidden=false;$("offg").disabled=true;$("offp").textContent="Téléchargement…";N.keepOn(true);N.dlStart(CURL,Z.n,Z.s,Z.e,Z.w,10,zm,y.th)};
 $("offc").onclick=()=>{N&&N.dlCancel();$("offp").textContent="Arrêt en cours…"};
 AHC.dl=o=>{if(o.fin){DL.run=false;$("offc").hidden=true;N&&N.keepOn(LS.g("keep","1")==="1");$("offp").textContent=(o.stop?"Arrêté : ":"Terminé : ")+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles"+(o.err?" · "+fmtN(o.err)+" en échec"+(o.msg?" ("+o.msg+")":""):"")+".";$("offp").className="note "+(o.err?"q1":"q2");offUi();return}
   $("offp").className="note";$("offp").textContent="Téléchargement : "+fmtN(o.done)+" / "+fmtN(o.tot)+" tuiles ("+Math.round(100*o.done/o.tot)+" %)"+(o.err?" · "+o.err+" en échec":"")};
 map.on("moveend zoomend",()=>{if($("set").classList.contains("on"))offUi()});
 
-/* ----- carte orientée : déplacement au doigt (le geste est ramené dans le repère de la carte tournée) ----- */
-let TD=null;
-$("vp").addEventListener("touchstart",e=>{if(!S.orient||e.touches.length!==1){TD=null;return}TD={x:e.touches[0].clientX,y:e.touches[0].clientY,mv:false}},{passive:true});
-$("vp").addEventListener("touchmove",e=>{if(!TD||!S.orient)return;if(e.touches.length!==1){TD=null;return}const x=e.touches[0].clientX,y=e.touches[0].clientY,dx=x-TD.x,dy=y-TD.y;if(!TD.mv&&Math.hypot(dx,dy)<6)return;
-  if(!TD.mv){TD.mv=true;if(S.follow)setFollow(false)}TD.x=x;TD.y=y;const a=(S.shown||0)*Math.PI/180,mx=dx*Math.cos(a)-dy*Math.sin(a),my=dx*Math.sin(a)+dy*Math.cos(a);map.panBy([-mx,-my],{animate:false})},{passive:true});
-$("vp").addEventListener("touchend",()=>{TD=null},{passive:true});
 N&&N.keepOn(LS.g("keep","1")==="1");
-AHC.back=()=>{if($("set").classList.contains("on")){close();return true}return false};
+AHC.back=()=>{if($("srp").classList.contains("on")){srClose();return true}if($("set").classList.contains("on")){close();return true}if($("brp").classList.contains("on")){$("brp").classList.remove("on");return true}return false};
+statUi();capInfo();
 N&&N.ready();
 </script>
 </body>

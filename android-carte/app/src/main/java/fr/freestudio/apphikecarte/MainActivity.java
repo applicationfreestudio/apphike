@@ -4,6 +4,8 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.os.BatteryManager;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -57,7 +59,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     WebView web;
     SensorManager sm;
     LocationManager lm;
-    boolean pageOk = false, running = false;
+    boolean pageOk = false, running = false, eco = false, compassOn = true;
     float decl = 0f;
     boolean declOk = false;
     int magAcc = -1, sats = -1, satsFix = -1;
@@ -91,7 +93,32 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         @JavascriptInterface public boolean hasCompass() { return sm != null && (sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null || sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) != null); }
         // modèle d'URL des tuiles d'un fond ({z} {x} {y}), servi par https://tuiles.apphike/<id>/z/x/y (cartes hors ligne d'abord)
         @JavascriptInterface public void setTpl(String id, String tpl) { if (id.matches("[a-z0-9]+")) TPL.put(id, tpl); }
-        @JavascriptInterface public void dlStart(String id, double n, double s, double e, double w, int z0, int z1) { download(id, n, s, e, w, z0, z1); }
+        @JavascriptInterface public void dlStart(String id, double n, double s, double e, double w, int z0, int z1, int th) { download(id, n, s, e, w, z0, z1, th); }
+        // mode économie : GPS toutes les 5 s, boussole ralentie
+        @JavascriptInterface public void setEco(boolean on) { h.post(() -> { eco = on; if (running) { regSensors(); startLoc(); } }); }
+        @JavascriptInterface public void compass(boolean on) { h.post(() -> { compassOn = on; if (running) regSensors(); }); }
+        // luminosité de la fenêtre de l'app (-1 = celle du téléphone)
+        @JavascriptInterface public void setBright(float v) {
+            h.post(() -> { WindowManager.LayoutParams lp = getWindow().getAttributes(); lp.screenBrightness = v < 0 ? WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE : Math.max(0.02f, Math.min(1f, v)); getWindow().setAttributes(lp); });
+        }
+        // requête texte (recherche de lieu), réponse dans AHC.httpCb(id, statut, texte)
+        @JavascriptInterface public void http(String id, String url) {
+            new Thread(() -> {
+                int st = 0; String t = "";
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(8000); c.setReadTimeout(12000);
+                    c.setRequestProperty("User-Agent", "AppHikeCarte/1.0 (Android; app de randonnee App Hike)");
+                    c.setRequestProperty("Accept-Language", "fr");
+                    st = c.getResponseCode();
+                    InputStream in = st < 400 ? c.getInputStream() : c.getErrorStream();
+                    if (in != null) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] b = new byte[8192]; int k; while ((k = in.read(b)) > 0) bo.write(b, 0, k); t = bo.toString("UTF-8"); }
+                    c.disconnect();
+                } catch (Exception e) { t = String.valueOf(e.getMessage()); }
+                final int fs = st; final String ft = t;
+                h.post(() -> js("AHC.httpCb(" + JSONObject.quote(id) + "," + fs + "," + JSONObject.quote(ft) + ")"));
+            }).start();
+        }
         @JavascriptInterface public void dlCancel() { dlStop.set(true); }
         @JavascriptInterface public String offInfo() {
             JSONObject o = new JSONObject();
@@ -118,6 +145,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setUserAgentString(s.getUserAgentString() + " AppHikeCarte");
         web.addJavascriptInterface(new Bridge(), "AHN");
+        web.setWebChromeClient(new android.webkit.WebChromeClient()); // boîtes confirm() de la page
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
@@ -184,7 +212,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     static int tx(double lon, int z) { return (int) Math.floor((lon + 180) / 360 * (1 << z)); }
     static int ty(double lat, int z) { double r = Math.toRadians(lat); return (int) Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * (1 << z)); }
 
-    void download(String id, double n, double s, double e, double w, int z0, int z1) {
+    void download(String id, double n, double s, double e, double w, int z0, int z1, int th) {
         if (dlRun) return;
         String t = TPL.get(id);
         if (t == null) { js("AHC.dl({err:'fond inconnu',fin:true})"); return; }
@@ -194,7 +222,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             for (int z = z0; z <= z1; z++) { int x0 = tx(w, z), x1 = tx(e, z), y0 = ty(n, z), y1 = ty(s, z); for (int x = x0; x <= x1; x++) for (int y = y0; y <= y1; y++) L.add(new int[]{z, x, y}); }
             final int tot = L.size(); AtomicInteger done = new AtomicInteger(), err = new AtomicInteger(), got = new AtomicInteger();
             final String[] lastErr = {""};
-            ExecutorService ex = Executors.newFixedThreadPool(4);
+            ExecutorService ex = Executors.newFixedThreadPool(Math.max(1, Math.min(4, th)));
             for (int[] k : L) ex.submit(() -> {
                 if (dlStop.get()) return;
                 File f = tileFile(id, k[0], k[1], k[2]);
@@ -257,8 +285,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         if (!running || !hasPerm() || lm == null) return;
         try {
             stopLoc();
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 0, this, Looper.getMainLooper());
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, eco ? 5000 : 1000, 0, this, Looper.getMainLooper());
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, eco ? 30000 : 5000, 0, this, Looper.getMainLooper());
             Location last = null;
             for (String p : lm.getProviders(true)) { Location l = lm.getLastKnownLocation(p); if (l != null && (last == null || l.getTime() > last.getTime())) last = l; }
             if (last != null) send(last, true);
@@ -312,7 +340,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         double mag = Math.toDegrees(Math.atan2(hx, hy));
         if (mag < 0) mag += 360;
         long now = System.currentTimeMillis();
-        if (now - lastHeadPush < 50) return;
+        if (now - lastHeadPush < (eco ? 250 : 50)) return;
         lastHeadPush = now;
         js("window.AHC&&AHC.head(" + String.format(java.util.Locale.US, "%.1f,%.2f,%d,%b", mag, decl, magAcc, declOk) + ")");
     }
@@ -324,14 +352,9 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     @Override protected void onResume() {
         super.onResume();
         running = true;
-        if (sm != null) {
-            Sensor rv = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
-            if (rv == null) rv = sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
-            if (rv != null) sm.registerListener(this, rv, SensorManager.SENSOR_DELAY_UI);
-            Sensor mf = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
-            if (mf != null) sm.registerListener(this, mf, SensorManager.SENSOR_DELAY_NORMAL);
-        }
+        regSensors();
         startLoc();
+        h.removeCallbacks(batTick); h.post(batTick);
         pushPerm();
     }
 
@@ -340,7 +363,36 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         running = false;
         if (sm != null) sm.unregisterListener(this);
         stopLoc();
+        h.removeCallbacks(batTick);
     }
+
+    void regSensors() {
+        if (sm == null) return;
+        sm.unregisterListener(this);
+        if (!compassOn) return;
+        Sensor rv = sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
+        if (rv == null) rv = sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR);
+        if (rv != null) sm.registerListener(this, rv, eco ? SensorManager.SENSOR_DELAY_NORMAL : SensorManager.SENSOR_DELAY_UI);
+        Sensor mf = sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+        if (mf != null) sm.registerListener(this, mf, SensorManager.SENSOR_DELAY_NORMAL);
+    }
+
+    // batterie : niveau, courant instantané (µA), charge restante (µAh), toutes les 10 s
+    final Runnable batTick = new Runnable() {
+        @Override public void run() {
+            try {
+                BatteryManager bm = (BatteryManager) getSystemService(BATTERY_SERVICE);
+                Intent bi = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+                int lv = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) : -1, sc = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_SCALE, 100) : 100;
+                int stt = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_STATUS, -1) : -1, mv = bi != null ? bi.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) : 0;
+                boolean chg = stt == BatteryManager.BATTERY_STATUS_CHARGING || stt == BatteryManager.BATTERY_STATUS_FULL;
+                long cur = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW), cc = bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER);
+                if (cur == Long.MIN_VALUE) cur = 0; if (cc == Long.MIN_VALUE) cc = 0;
+                js("window.AHC&&AHC.bat&&AHC.bat(" + (lv >= 0 ? 100.0 * lv / sc : -1) + "," + cur + "," + cc + "," + chg + "," + mv + ")");
+            } catch (Exception e) { }
+            h.postDelayed(this, 10000);
+        }
+    };
 
     @Override public void onBackPressed() {
         if (!pageOk) { super.onBackPressed(); return; }
