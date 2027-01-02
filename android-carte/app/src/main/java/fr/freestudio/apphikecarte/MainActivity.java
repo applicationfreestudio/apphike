@@ -209,10 +209,49 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     static String mime(byte[] b) { return b.length > 3 && (b[0] & 0xff) == 0x89 && b[1] == 'P' ? "image/png" : "image/jpeg"; }
 
+    /* Rendu « nuit, traits blancs » : fond noir, tout ce qui est tracé (courbes, routes, sentiers, textes) en blanc,
+       épaissi d'un pixel ; les grands aplats (forêts, eau, bâti) restent en gris très sombre. Calcul sur le téléphone. */
+    static byte[] nightWhite(byte[] src) {
+        android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(src, 0, src.length);
+        if (bm == null) return src;
+        int w = bm.getWidth(), hh = bm.getHeight(), n = w * hh;
+        int[] px = new int[n]; bm.getPixels(px, 0, w, 0, 0, w, hh); bm.recycle();
+        float[] v = new float[n];
+        for (int i = 0; i < n; i++) {
+            int c = px[i]; int a = (c >>> 24);
+            float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
+            float Y = .2126f * r + .7152f * g + .0722f * b;
+            if (a < 128) Y = 1f;                                   // transparent = fond
+            float t = Math.max(0f, Math.min(1f, (.91f - Y) / .56f));
+            float y2 = Math.min(1f, (float) Math.pow(t, .6) * 1.25f);
+            if (t < .22f) y2 *= .35f;                                // aplats : gris très sombre
+            if (y2 < .06f) y2 = 0f;
+            v[i] = y2;
+        }
+        int[] out = new int[n];
+        for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
+            int i = yy * w + xx; float best = v[i];
+            // épaississement : prend la valeur d'un voisin (croix) nettement plus claire, si c'est un trait
+            if (xx > 0) { float q = v[i - 1]; if (q > best + .08f && q > .45f) best = q; }
+            if (xx < w - 1) { float q = v[i + 1]; if (q > best + .08f && q > .45f) best = q; }
+            if (yy > 0) { float q = v[i - w]; if (q > best + .08f && q > .45f) best = q; }
+            if (yy < hh - 1) { float q = v[i + w]; if (q > best + .08f && q > .45f) best = q; }
+            int g8 = Math.round(best * 255f);
+            out[i] = 0xff000000 | (g8 << 16) | (g8 << 8) | g8;
+        }
+        android.graphics.Bitmap ob = android.graphics.Bitmap.createBitmap(out, w, hh, android.graphics.Bitmap.Config.ARGB_8888);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        ob.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, bo); ob.recycle();
+        return bo.toByteArray();
+    }
+
     WebResourceResponse tile(Uri u) {
         try {
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
+            String rd = u.getQueryParameter("r");
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb/" + id + "/" + z + "/" + x + "/" + y) : null;
+            if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
             if (f.exists() && f.length() > 0) { b = java.nio.file.Files.readAllBytes(f.toPath()); }
@@ -222,6 +261,10 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                 b = fetch(t.replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y));
                 // cache des tuiles affichées (autorisé par Thunderforest : « tiles may be cached on-device for offline use »)
                 try { f.getParentFile().mkdirs(); File tmp = new File(f.getPath() + ".v"); try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); } tmp.renameTo(f); } catch (Exception ignored) { }
+            }
+            if (rf != null) {
+                b = nightWhite(b);
+                try { rf.getParentFile().mkdirs(); try (FileOutputStream o = new FileOutputStream(rf)) { o.write(b); } } catch (Exception ignored) { }
             }
             return new WebResourceResponse(mime(b), null, new ByteArrayInputStream(b));
         } catch (Exception e) {

@@ -52,6 +52,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--
 #brp button{font:inherit;font-size:.8rem;font-weight:600;padding:6px 10px;border-radius:8px;border:1.5px solid var(--a);background:transparent;color:var(--a)}
 #brp button.on{background:var(--a);color:#fff}
 body.eco .leaflet-tile-pane{filter:brightness(.62) saturate(.8)}
+body.nb .leaflet-tile-pane{filter:none!important}body.nb.eco .leaflet-tile-pane{filter:brightness(.7)!important}body.nb .leaflet-container,body.nb #map{background:#000}
 @media (prefers-color-scheme:dark){body.eco .leaflet-tile-pane{filter:brightness(.5) saturate(.7)}}
 body.eco .leaflet-fade-anim .leaflet-tile{transition:none}
 /* recherche */
@@ -121,7 +122,7 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
 
 <div id="attr"></div>
 <div id="lft">
-  <div class="box" id="brp"><input type="range" id="brv" min="5" max="100" step="5" aria-label="Luminosité"><button id="bra">Auto</button></div>
+  <div class="box" id="brp"><input type="range" id="brv" min="5" max="100" step="5" aria-label="Luminosité"><button id="bra">Auto</button><button id="brn">Nuit</button></div>
   <div class="box" id="stat">
     <div class="sl"><svg id="igps" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="10" r="3"/><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/></svg><span id="tgps">GPS</span>
     <svg id="icmp" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="margin-left:6px"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/></svg><span id="tcmp">Boussole</span></div>
@@ -181,6 +182,9 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
   <label class="ck"><input type="checkbox" id="eco">Activer l’économie d’énergie</label>
   <div class="note">GPS toutes les 5 s au lieu de chaque seconde, boussole ralentie (et en pause quand la carte n’est pas orientée), carte assombrie et sans animation. Aussi avec le bouton feuille, en bas à gauche de la carte. La luminosité se règle avec le bouton soleil.</div>
   <h3 style="margin:22px 0 4px;font-size:1.05rem">Affichage</h3>
+  <label for="rdu">Rendu de la carte</label>
+  <select id="rdu"><option value="n">Normal</option><option value="nb">Nuit, traits blancs (écran très sombre)</option></select>
+  <div class="note">Nuit : fond noir, courbes, routes, sentiers et textes en blanc épaissi. Conversion faite sur le téléphone, même hors ligne, pour tous les fonds. Aussi avec le bouton « Nuit » du réglage de luminosité (soleil).</div>
   <label class="ck"><input type="checkbox" id="kon" checked>Garder l’écran allumé</label>
   <label class="ck"><input type="checkbox" id="crd">Afficher les coordonnées</label>
   <label class="ck"><input type="checkbox" id="tn" checked>Cap vrai (corrigé de la déclinaison)</label>
@@ -220,7 +224,7 @@ function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();le
   else if(["outdoors","landscape","cycle"].includes(st)&&!key){st="otm";note="Sans clé Thunderforest, la carte utilisée est OpenTopoMap."}
   CURL=STY2ID[st];const y=LY[CURL],tpl=y.tpl(CURL==="scan25"?igk:key);
   if(layer)map.removeLayer(layer);
-  if(N){N.setTpl(CURL,tpl);layer=L.tileLayer("https://tuiles.apphike/"+CURL+"/{z}/{x}/{y}",{maxNativeZoom:y.max,maxZoom:19})}
+  if(N){N.setTpl(CURL,tpl);layer=L.tileLayer("https://tuiles.apphike/"+CURL+"/{z}/{x}/{y}"+(LS.g("rendu","n")==="nb"?"?r=nb":""),{maxNativeZoom:y.max,maxZoom:19})}
   else layer=L.tileLayer(tpl,{maxNativeZoom:y.max,maxZoom:19});
   let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN, ou le réseau.":y.tf?"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API, ou le réseau.":"Les tuiles ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.",2)});
   layer.addTo(map);$("attr").innerHTML=y.att;if(typeof poiAttr==="function")setTimeout(poiAttr,0);$("styn").textContent=note;setTimeout(()=>{offUi();if(typeof gpCov==="function"&&G.pts)gpCov()},0)}
@@ -328,6 +332,10 @@ $("bl").onclick=()=>$("brp").classList.toggle("on");
 $("brv").oninput=()=>{LS.s("bright",String(+$("brv").value/100));brApply()};
 $("bra").onclick=()=>{LS.s("bright","-1");brApply()};
 map.on("click",()=>$("brp").classList.remove("on"));
+function setRendu(r){LS.s("rendu",r);document.body.classList.toggle("nb",r==="nb");$("brn").classList.toggle("on",r==="nb");$("rdu").value=r;setLayer()}
+$("brn").onclick=()=>setRendu(LS.g("rendu","n")==="nb"?"n":"nb");
+$("rdu").onchange=()=>setRendu($("rdu").value);
+document.body.classList.toggle("nb",LS.g("rendu","n")==="nb");$("brn").classList.toggle("on",LS.g("rendu","n")==="nb");$("rdu").value=LS.g("rendu","n");
 brApply();setEco(S.eco);
 
 /* ----- recherche de lieu : IGN (France) puis OpenStreetMap ----- */
