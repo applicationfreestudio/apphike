@@ -59,7 +59,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     WebView web;
     SensorManager sm;
     LocationManager lm;
-    boolean pageOk = false, running = false, eco = false, compassOn = true;
+    boolean pageOk = false, running = false, eco = false, compassOn = true, gpsOn = true;
     float decl = 0f;
     boolean declOk = false;
     int magAcc = -1, sats = -1, satsFix = -1;
@@ -96,6 +96,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         @JavascriptInterface public void dlStart(String id, double n, double s, double e, double w, int z0, int z1, int th) { download(id, n, s, e, w, z0, z1, th); }
         // mode économie : GPS toutes les 5 s, boussole ralentie
         @JavascriptInterface public void setEco(boolean on) { h.post(() -> { eco = on; if (running) { regSensors(); startLoc(); } }); }
+        @JavascriptInterface public void gps(boolean on) { h.post(() -> { gpsOn = on; if (running) { if (on) startLoc(); else stopLoc(); } pushPerm(); }); }
         @JavascriptInterface public void compass(boolean on) { h.post(() -> { compassOn = on; if (running) regSensors(); }); }
         // luminosité de la fenêtre de l'app (-1 = celle du téléphone)
         @JavascriptInterface public void setBright(float v) {
@@ -180,7 +181,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
-        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); }).start();   // tuiles converties avec l'ancien rendu
+        new Thread(() -> { rm(new File(getCacheDir(), "rendu-nb")); rm(new File(getCacheDir(), "rendu-nb2")); rm(new File(getCacheDir(), "rendu-nb3")); rm(new File(getCacheDir(), "rendu-nb4")); rm(new File(getCacheDir(), "rendu-nb5")); }).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -228,12 +229,12 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     static float cl(float x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
 
-    static byte[] nightWhite(byte[] src) {
+    static byte[] nightWhite(byte[] src, int tx, int ty) {
         android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(src, 0, src.length);
         if (bm == null) return src;
         int w = bm.getWidth(), hh = bm.getHeight(), n = w * hh;
         int[] px = new int[n]; bm.getPixels(px, 0, w, 0, 0, w, hh); bm.recycle();
-        float[] Y = new float[n], bg = new float[n], tmp = new float[n], v = new float[n], veg = new float[n], sat = new float[n];
+        float[] Y = new float[n], bg = new float[n], tmp = new float[n], v = new float[n], veg = new float[n], sat = new float[n], lineA = new float[n];
         for (int i = 0; i < n; i++) {
             int c = px[i];
             float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
@@ -256,7 +257,28 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             float dash = sat[i] < .25f ? cl((d - .07f) / .10f) * cl((.55f - Y[i]) / .2f) : 0f;
             line = Math.max(line, (float) Math.pow(Math.max(col, dash), .6)) * (1f - veg[i]);
             float base = Math.max(0f, Math.min(RELIEF, (.95f - bg[i]) * RELIEF * 2f));
-            v[i] = Math.max(line, base);
+            v[i] = Math.max(line, base); lineA[i] = line;
+        }
+        // aplats d'eau (bleu clair) : hachures obliques blanches, rive soulignée, pas de hachures autour des textes
+        float[] wm = new float[n], halo = new float[n], we = new float[n];
+        for (int i = 0; i < n; i++) {
+            int c = px[i]; float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
+            wm[i] = Y[i] > .45f ? cl((b - r - .10f) / .08f) * cl((b - g + .03f) / .05f) : 0f;
+            halo[i] = lineA[i] > .35f ? 1f : 0f;
+        }
+        boxBlur(wm, tmp, w, hh, 2);
+        boxBlur(halo, tmp, w, hh, 3);
+        for (int i = 0; i < n; i++) we[i] = wm[i] > .5f ? 1f : 0f;
+        float[] wb = we.clone(); boxBlur(wb, tmp, w, hh, 1);
+        final int P = 10;
+        for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
+            int i = yy * w + xx;
+            if (we[i] > 0) {
+                int ph = (int) (((long) tx * w + xx + (long) ty * hh + yy) % P);
+                float hatch = halo[i] > .02f ? 0f : cl(1.2f - Math.min(ph, P - ph)) * .55f;
+                v[i] = Math.max(lineA[i], hatch);
+            }
+            if (Math.abs(we[i] - wb[i]) > .2f) v[i] = Math.max(v[i], .9f);
         }
         int[] out = new int[n];
         for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
@@ -279,7 +301,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb5/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb6/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
@@ -292,7 +314,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                 try { f.getParentFile().mkdirs(); File tmp = new File(f.getPath() + ".v"); try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(b); } tmp.renameTo(f); } catch (Exception ignored) { }
             }
             if (rf != null) {
-                b = nightWhite(b);
+                b = nightWhite(b, x, y);
                 try { rf.getParentFile().mkdirs(); try (FileOutputStream o = new FileOutputStream(rf)) { o.write(b); } } catch (Exception ignored) { }
             }
             return new WebResourceResponse(mime(b), null, new ByteArrayInputStream(b));
@@ -390,11 +412,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     @SuppressLint("MissingPermission")
     void startLoc() {
-        if (!running || !hasPerm() || lm == null) return;
+        if (!running || !gpsOn || !hasPerm() || lm == null) return;
         try {
             stopLoc();
-            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, eco ? 5000 : 1000, 0, this, Looper.getMainLooper());
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, eco ? 30000 : 5000, 0, this, Looper.getMainLooper());
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 0, this, Looper.getMainLooper());
             Location last = null;
             for (String p : lm.getProviders(true)) { Location l = lm.getLastKnownLocation(p); if (l != null && (last == null || l.getTime() > last.getTime())) last = l; }
             if (last != null) send(last, true);
