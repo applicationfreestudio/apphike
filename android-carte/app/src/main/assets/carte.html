@@ -9,6 +9,7 @@
 :root{--bg:#f6f5f1;--card:#fff;--tx:#1d1d1b;--mu:#6b6a64;--ln:#e2e0d8;--a:#2f6f5e;--b:#d9822b;--r:#c0392b;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#171815;--card:#222320;--tx:#efeee8;--mu:#a09f97;--ln:#34352f;--a:#5fb59e;--b:#f0a45a;--r:#ff6b5b;color-scheme:dark}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
 #vp{position:fixed;inset:0;overflow:hidden}
 #rot{position:absolute;left:50%;top:50%;will-change:transform}
@@ -60,7 +61,13 @@ body.eco .leaflet-fade-anim .leaflet-tile{transition:none}
 #srq{flex:1;border:0!important;padding:8px 4px!important;background:transparent!important;font-size:1.05rem!important}
 #srq:focus{outline:none}
 #srx{font:inherit;font-size:1.5rem;line-height:1;border:0;background:none;color:var(--mu);padding:4px 10px}
-#srl{max-height:55vh;overflow:auto;padding:4px 0}
+#srl{max-height:52vh;overflow:auto;padding:4px 0}
+#srk{display:flex;flex-wrap:wrap;gap:6px;padding:8px}
+.chip{font:inherit;font-size:.85rem;font-weight:600;padding:7px 11px;border-radius:999px;border:1.5px solid var(--ln);background:var(--card);color:var(--tx);display:inline-flex;align-items:center;gap:6px}
+.chip i,.poi i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:.72rem;font-weight:800}
+.chip.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 14%,var(--card))}
+.poi{position:relative;width:0;height:0}.poi i{position:absolute;left:-12px;top:-12px;width:24px;height:24px;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45);font-size:.78rem}
+.sri .pr{display:inline-block;margin-right:8px;color:var(--a);font-weight:700}
 #srl:empty{display:none}
 .sri{display:block;width:100%;text-align:left;font:inherit;border:0;border-bottom:1px solid var(--ln);background:none;color:var(--tx);padding:10px 14px}
 .sri:last-child{border-bottom:0}
@@ -127,7 +134,7 @@ button.p{font:inherit;font-weight:600;padding:10px 14px;border-radius:10px;borde
     <button class="fb" id="bl" aria-label="Luminosité"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
   </div>
 </div>
-<div id="srp"><div class="box" id="srb"><input type="text" id="srq" placeholder="Rechercher un lieu, un sommet, une adresse…" autocomplete="off" enterkeyhint="search"><button id="srx" aria-label="Fermer la recherche">×</button></div><div class="box" id="srl"></div></div>
+<div id="srp"><div class="box" id="srb"><input type="text" id="srq" placeholder="Lieu, sommet, adresse, parking, station…" autocomplete="off" enterkeyhint="search"><button id="srx" aria-label="Fermer la recherche">×</button></div><div class="box" id="srk"></div><div class="box" id="srl"></div></div>
 <div id="btns">
   <button class="fb" id="bq" aria-label="Rechercher un lieu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
   <button class="fb" id="bo" aria-label="Carte orientée selon le cap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 19 21 12 17 5 21Z"/></svg></button>
@@ -216,7 +223,7 @@ function setLayer(){const key=LS.g("key","").trim(),igk=LS.g("igk","").trim();le
   if(N){N.setTpl(CURL,tpl);layer=L.tileLayer("https://tuiles.apphike/"+CURL+"/{z}/{x}/{y}",{maxNativeZoom:y.max,maxZoom:19})}
   else layer=L.tileLayer(tpl,{maxNativeZoom:y.max,maxZoom:19});
   let errs=0;layer.on("tileerror",()=>{errs++;if(errs===6)warn(CURL==="scan25"?"Les tuiles SCAN 25 ne se chargent pas : vérifie la clé IGN, ou le réseau.":y.tf?"Les tuiles Thunderforest ne se chargent pas : vérifie la clé API, ou le réseau.":"Les tuiles ne se chargent pas : pas de réseau ? Les zones téléchargées restent disponibles hors ligne.",2)});
-  layer.addTo(map);$("attr").innerHTML=y.att;$("styn").textContent=note;setTimeout(()=>{offUi();if(typeof gpCov==="function"&&G.pts)gpCov()},0)}
+  layer.addTo(map);$("attr").innerHTML=y.att;if(typeof poiAttr==="function")setTimeout(poiAttr,0);$("styn").textContent=note;setTimeout(()=>{offUi();if(typeof gpCov==="function"&&G.pts)gpCov()},0)}
 setLayer();
 
 /* marqueur : flèche (cap) + point + cercle de précision */
@@ -331,7 +338,7 @@ function srOpen(){$("srp").classList.add("on");$("hud").style.visibility="hidden
 function srClose(){$("srp").classList.remove("on");$("hud").style.visibility="";$("warn").style.visibility="";$("srq").blur()}
 function srShow(L2,msg){const el=$("srl");el.innerHTML="";if(msg){el.innerHTML='<div class="srn">'+esc(msg)+"</div>"}
   L2.forEach(r=>{const b=document.createElement("button");b.className="sri";b.innerHTML=esc(r.n)+"<small>"+esc(r.d)+"</small>";b.onclick=()=>srGo(r);el.appendChild(b)})}
-function srGo(r){srClose();if(pin)map.removeLayer(pin);pin=L.marker([r.lat,r.lon],{icon:pinIcon,keyboard:false}).addTo(map).bindTooltip(esc(r.n),{permanent:true,direction:"top",offset:[0,-40]});pin.on("click",()=>{map.removeLayer(pin);pin=null});
+function srGo(r){if(r.poi){srClose();setFollow(false);map.setView([r.lat,r.lon],Math.max(map.getZoom(),16),{animate:false});POI.lay.eachLayer(m=>{const p=m.getLatLng();if(p.lat===r.lat&&p.lng===r.lon)m.openPopup()});return}srClose();if(pin)map.removeLayer(pin);pin=L.marker([r.lat,r.lon],{icon:pinIcon,keyboard:false}).addTo(map).bindTooltip(esc(r.n),{permanent:true,direction:"top",offset:[0,-40]});pin.on("click",()=>{map.removeLayer(pin);pin=null});
   setFollow(false);map.setView([r.lat,r.lon],Math.max(map.getZoom(),14),{animate:false})}
 const OSMT={peak:"sommet",saddle:"col",alpine_hut:"refuge",wilderness_hut:"cabane",shelter:"abri",village:"village",town:"ville",city:"ville",hamlet:"hameau",lake:"lac",water:"plan d’eau",river:"rivière",stream:"ruisseau",waterfall:"cascade",glacier:"glacier",valley:"vallée",ridge:"crête",mountain_range:"massif",parking:"parking",camp_site:"camping",viewpoint:"point de vue",spring:"source",cave_entrance:"grotte",administrative:"commune",residential:"rue",tertiary:"route",secondary:"route",primary:"route",path:"sentier",footway:"chemin",track:"piste"};
 const near=(a,b)=>Math.abs(a.lat-b.lat)<.02&&Math.abs(a.lon-b.lon)<.02;
@@ -339,8 +346,51 @@ async function srIgn(q){const u="https://data.geopf.fr/geocodage/completion?text
   const r=await httpGet(u);if(r.st!==200)return null;try{const j=JSON.parse(r.t);return(j.results||[]).filter(x=>isFinite(x.x)&&isFinite(x.y)).map(x=>({lat:+x.y,lon:+x.x,n:x.fulltext||((x.names&&x.names[0])||x.street||x.city),d:[x.poiType&&x.poiType.length?x.poiType[x.poiType.length-1]:(x.kind==="street"||x.kind==="housenumber"?"adresse":x.kind),x.zipcode&&x.city?x.zipcode+" "+x.city:x.city,"IGN"].filter(Boolean).join(" · ")}))}catch(e){return null}}
 async function srOsm(q){const u="https://nominatim.openstreetmap.org/search?q="+encodeURIComponent(q)+"&format=jsonv2&limit=6&accept-language=fr";
   const r=await httpGet(u);if(r.st!==200)return null;try{return JSON.parse(r.t).map(x=>({lat:+x.lat,lon:+x.lon,n:x.name||String(x.display_name).split(",")[0],d:[x.type&&x.type!=="yes"?(OSMT[x.type]||x.type.replace(/_/g," ")):"",String(x.display_name).split(",").slice(1,4).join(",").trim(),"OSM"].filter(Boolean).join(" · ")}))}catch(e){return null}}
+/* ----- points d'intérêt (OpenStreetMap via Overpass, prix officiels des carburants) ----- */
+const CAT={
+  parking:{n:"Parking",l:"P",c:"#1971c2",q:'nwr["amenity"="parking"]["access"!~"private|no"]',k:/parking|stationnement|se garer/},
+  fuel:{n:"Carburant",l:"C",c:"#e8590c",q:'nwr["amenity"="fuel"]',k:/station|essence|carbur|gazole|diesel|gasoil|pompe/},
+  food:{n:"Alimentation",l:"A",c:"#2f9e44",q:'nwr["shop"~"^(supermarket|convenience|bakery|greengrocer|butcher|general|farm|deli)$"]',k:/magasin|supermarch|superette|supérette|épicerie|epicerie|boulang|courses|alimentation|commerce/},
+  water:{n:"Eau potable",l:"E",c:"#1098ad",q:'nwr["amenity"="drinking_water"];nwr["natural"="spring"]["drinking_water"="yes"]',k:/\beau\b|fontaine|point d.eau|source/},
+  hut:{n:"Refuge, abri",l:"R",c:"#862e9c",q:'nwr["tourism"~"^(alpine_hut|wilderness_hut)$"];nwr["amenity"="shelter"]',k:/refuge|abri|cabane|bivouac/},
+  wc:{n:"Toilettes",l:"T",c:"#495057",q:'nwr["amenity"="toilets"]',k:/toilette|wc\b/},
+  pharma:{n:"Pharmacie",l:"+",c:"#c2255c",q:'nwr["amenity"="pharmacy"]',k:/pharma/},
+  eat:{n:"Restaurant, café",l:"R",c:"#d6336c",q:'nwr["amenity"~"^(restaurant|cafe|fast_food|bar)$"]',k:/restau|café|cafe|\bbar\b|manger/}};
+const POI={lay:L.layerGroup().addTo(map),cache:{},on:null};
+const dkm=(a,b)=>map.distance(a,b)/1000,fmtD=k=>k<1?Math.round(k*1000)+" m":k.toFixed(k<10?1:0).replace(".",",")+" km";
+function poiArea(){const c=map.getCenter(),b=map.getBounds(),r=Math.min(15000,Math.max(1500,map.distance(c,b.getNorthEast())));return{c,r}}
+async function fuelOff(c,r){const u="https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records?limit=60&where="+encodeURIComponent("within_distance(geom, geom'POINT("+c.lng.toFixed(5)+" "+c.lat.toFixed(5)+")', "+Math.round(r)+"m)");
+  const x=await httpGet(u);if(x.st!==200)return[];try{return(JSON.parse(x.t).results||[]).map(o=>{const g=o.geom||{},lat=+(g.lat!=null?g.lat:o.latitude/100000),lon=+(g.lon!=null?g.lon:o.longitude/100000),P=[];
+    [["gazole","Gazole"],["sp95","SP95"],["e10","E10"],["sp98","SP98"],["e85","E85"],["gplc","GPL"]].forEach(([k,n])=>{const v=+o[k+"_prix"];if(v>0)P.push(n+" "+v.toFixed(3).replace(".",","))});
+    return{lat,lon,adr:[o.adresse,o.ville].filter(Boolean).join(", "),prix:P.join(" · ")}}).filter(o=>isFinite(o.lat)&&isFinite(o.lon))}catch(e){return[]}}
+async function poiFetch(cat){const C=CAT[cat],{c,r}=poiArea(),key=cat+":"+c.lat.toFixed(2)+","+c.lng.toFixed(2)+":"+Math.round(r/1000);
+  const hit=POI.cache[key];if(hit&&Date.now()-hit.t<15*60e3)return hit.L;
+  const q="[out:json][timeout:20];("+C.q.split(";").map(p=>p+"(around:"+Math.round(r)+","+c.lat.toFixed(5)+","+c.lng.toFixed(5)+");").join("")+");out center 80;";
+  const [x,F]=await Promise.all([httpGet("https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q)),cat==="fuel"?fuelOff(c,r):Promise.resolve([])]);
+  let L2=[];if(x.st===200){try{L2=(JSON.parse(x.t).elements||[]).map(e=>{const t=e.tags||{},lat=e.lat!=null?e.lat:e.center&&e.center.lat,lon=e.lon!=null?e.lon:e.center&&e.center.lon;
+    const d=[t.brand&&t.brand!==t.name?t.brand:"",t.opening_hours?"horaires : "+t.opening_hours:"",t.fee==="yes"?"payant":t.fee==="no"?"gratuit":"",t.capacity?t.capacity+" places":"",t["addr:city"]||""].filter(Boolean).join(" · ");
+    return{lat,lon,n:t.name||t.brand||C.n,d,cat}}).filter(o=>isFinite(o.lat)&&isFinite(o.lon))}catch(e){}}
+  F.forEach(f=>{const m=L2.find(o=>map.distance([o.lat,o.lon],[f.lat,f.lon])<150);if(m){m.prix=f.prix;if(!m.d)m.d=f.adr}else L2.push({lat:f.lat,lon:f.lon,n:"Station-service",d:f.adr,prix:f.prix,cat})});
+  if(x.st!==200&&!L2.length)return null;
+  const ref=S.lat!==null?[S.lat,S.lon]:[c.lat,c.lng];L2.forEach(o=>o.km=dkm(ref,[o.lat,o.lon]));L2.sort((a,b)=>a.km-b.km);
+  POI.cache[key]={t:Date.now(),L:L2};try{LS.s("poi-"+cat,JSON.stringify({t:Date.now(),L:L2.slice(0,80)}))}catch(e){}return L2}
+function poiAttr(){const b=$("attr");let x=b.querySelector(".pa");if(!POI.on){if(x)x.remove();return}if(!x){x=document.createElement("span");x.className="pa";b.prepend(x)}x.innerHTML="Points d’intérêt © contributeurs OpenStreetMap"+(POI.on==="fuel"?", prix : data.economie.gouv.fr":"")+" · "}
+function poiDraw(L2){POI.lay.clearLayers();setTimeout(poiAttr,0);L2.forEach(o=>{const C=CAT[o.cat];L.marker([o.lat,o.lon],{icon:L.divIcon({className:"",iconSize:[0,0],html:'<div class="poi"><i style="background:'+C.c+'">'+C.l+"</i></div>"}),keyboard:false})
+  .bindPopup("<b>"+esc(o.n)+"</b>"+(o.prix?"<br>"+esc(o.prix):"")+(o.d?"<br><small>"+esc(o.d)+"</small>":"")+"<br><small>"+fmtD(o.km)+"</small>").addTo(POI.lay)})}
+function poiItems(L2){return L2.slice(0,40).map(o=>({lat:o.lat,lon:o.lon,n:o.n,d:[fmtD(o.km),o.prix||"",o.d].filter(Boolean).join(" · "),poi:o}))}
+async function poiRun(cat,k){$("srl").innerHTML='<div class="srn">Recherche '+esc(CAT[cat].n.toLowerCase())+" autour de la carte affichée…</div>";
+  let L2=await poiFetch(cat);if(k!==sqN)return null;
+  if(L2===null){try{const o=JSON.parse(LS.g("poi-"+cat,"null"));if(o){L2=o.L;srNote="Pas de réseau : derniers résultats enregistrés."}}catch(e){}}
+  POI.on=cat;[...document.querySelectorAll(".chip")].forEach(b=>b.classList.toggle("on",b.dataset.c===cat));if(L2)poiDraw(L2);return L2||[]}
+let srNote="";
+function chips(){const el=$("srk");el.innerHTML="";Object.keys(CAT).forEach(k=>{const C=CAT[k],b=document.createElement("button");b.className="chip"+(POI.on===k?" on":"");b.dataset.c=k;b.innerHTML='<i style="background:'+C.c+'">'+C.l+"</i>"+esc(C.n);
+  b.onclick=async()=>{if(POI.on===k){POI.on=null;POI.lay.clearLayers();poiAttr();chips();srShow([]);return}const n=++sqN;srNote="";const L2=await poiRun(k,n);if(n!==sqN)return;srShow(poiItems(L2),L2.length?srNote:srNote||"Rien trouvé dans la zone affichée : dézoome pour chercher plus loin.")};el.appendChild(b)});
+  if(POI.on){const b=document.createElement("button");b.className="chip";b.textContent="Effacer";b.onclick=()=>{POI.on=null;POI.lay.clearLayers();poiAttr();chips();srShow([])};el.appendChild(b)}}
+chips();
 async function srRun(q,full){const k=++sqN;q=q.trim();if(q.length<3){srShow([]);return}
-  const a=await srIgn(q);if(k!==sqN)return;let L2=a||[];srShow(L2,!full?(L2.length?"":"Entrée pour chercher aussi dans OpenStreetMap (monde)"):"Recherche OpenStreetMap…");
+  const cat=Object.keys(CAT).find(c=>CAT[c].k.test(q.toLowerCase()));
+  if(cat&&full){srNote="";const P=await poiRun(cat,k);if(k!==sqN)return;const a=await srIgn(q);if(k!==sqN)return;srShow(poiItems(P||[]).concat(a||[]),(P&&P.length?srNote:"Aucun "+CAT[cat].n.toLowerCase()+" dans la zone affichée."));return}
+  const a=await srIgn(q);if(k!==sqN)return;let L2=a||[];if(cat&&!full){srShow(L2,"Entrée : "+CAT[cat].n.toLowerCase()+" autour de la carte affichée, et lieux OpenStreetMap");return}srShow(L2,!full?(L2.length?"":"Entrée pour chercher aussi dans OpenStreetMap (monde)"):"Recherche OpenStreetMap…");
   if(!full)return;const b=await srOsm(q);if(k!==sqN)return;
   (b||[]).forEach(x=>{if(!L2.some(y=>near(x,y)))L2.push(x)});srShow(L2,L2.length?"":a===null&&b===null?"Recherche impossible : pas de réseau ?":"Aucun lieu trouvé.")}
 $("bq").onclick=srOpen;$("srx").onclick=srClose;
