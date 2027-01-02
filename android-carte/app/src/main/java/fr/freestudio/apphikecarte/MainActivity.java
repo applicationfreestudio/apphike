@@ -180,6 +180,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
         });
         setContentView(web);
+        new Thread(() -> rm(new File(getCacheDir(), "rendu-nb"))).start();   // tuiles converties avec l'ancien rendu
         web.loadUrl("file:///android_asset/carte.html");
         perm();
     }
@@ -209,29 +210,44 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     static String mime(byte[] b) { return b.length > 3 && (b[0] & 0xff) == 0x89 && b[1] == 'P' ? "image/png" : "image/jpeg"; }
 
-    /* Rendu « nuit, traits blancs » : fond noir, tout ce qui est tracé (courbes, routes, sentiers, textes) en blanc,
-       épaissi d'un pixel ; les grands aplats (forêts, eau, bâti) restent en gris très sombre. Calcul sur le téléphone. */
+    /* Rendu « nuit, traits blancs » (v2) : ne garde que ce qui est plus sombre que son voisinage immédiat (les traits :
+       courbes, sentiers, rivières, textes) et l'affiche en blanc sur fond noir. Les zones unies (ombrage du relief, forêts,
+       bâti) restent en gris très sombre. Les traits peu marqués à l'origine (courbes de niveau) sortent en gris discret.
+       Calcul sur le téléphone. */
+    static void boxBlur(float[] a, float[] tmp, int w, int hh, int r) {
+        int k = 2 * r + 1;
+        for (int pass = 0; pass < 2; pass++) {
+            for (int y = 0; y < hh; y++) { float s = 0; int o = y * w;
+                for (int x = -r - 1; x < r; x++) s += a[o + Math.max(0, Math.min(w - 1, x))];
+                for (int x = 0; x < w; x++) { s += a[o + Math.min(w - 1, x + r)] - a[o + Math.max(0, x - r - 1)]; tmp[o + x] = s / k; } }
+            for (int x = 0; x < w; x++) { float s = 0;
+                for (int y = -r - 1; y < r; y++) s += tmp[Math.max(0, Math.min(hh - 1, y)) * w + x];
+                for (int y = 0; y < hh; y++) { s += tmp[Math.min(hh - 1, y + r) * w + x] - tmp[Math.max(0, y - r - 1) * w + x]; a[y * w + x] = s / k; } }
+        }
+    }
+
     static byte[] nightWhite(byte[] src) {
         android.graphics.Bitmap bm = android.graphics.BitmapFactory.decodeByteArray(src, 0, src.length);
         if (bm == null) return src;
         int w = bm.getWidth(), hh = bm.getHeight(), n = w * hh;
         int[] px = new int[n]; bm.getPixels(px, 0, w, 0, 0, w, hh); bm.recycle();
-        float[] v = new float[n];
+        float[] Y = new float[n], bg = new float[n], tmp = new float[n], v = new float[n];
         for (int i = 0; i < n; i++) {
-            int c = px[i]; int a = (c >>> 24);
-            float r = ((c >> 16) & 255) / 255f, g = ((c >> 8) & 255) / 255f, b = (c & 255) / 255f;
-            float Y = .2126f * r + .7152f * g + .0722f * b;
-            if (a < 128) Y = 1f;                                   // transparent = fond
-            float t = Math.max(0f, Math.min(1f, (.91f - Y) / .56f));
-            float y2 = Math.min(1f, (float) Math.pow(t, .6) * 1.25f);
-            if (t < .22f) y2 *= .35f;                                // aplats : gris très sombre
-            if (y2 < .06f) y2 = 0f;
-            v[i] = y2;
+            int c = px[i];
+            float y = (c >>> 24) < 128 ? 1f : (.2126f * ((c >> 16) & 255) + .7152f * ((c >> 8) & 255) + .0722f * (c & 255)) / 255f;
+            Y[i] = y; bg[i] = y;
+        }
+        boxBlur(bg, tmp, w, hh, w >= 384 ? 4 : 2);                 // voisinage (tuiles @2x : rayon 4 px)
+        final float GAIN = .32f, RELIEF = .16f;
+        for (int i = 0; i < n; i++) {
+            float line = Math.max(0f, Math.min(1f, (bg[i] - Y[i]) / GAIN));
+            line = (float) Math.pow(line, .8);
+            float base = Math.max(0f, Math.min(RELIEF, (.95f - bg[i]) * RELIEF * 2f));
+            v[i] = Math.max(line, base);
         }
         int[] out = new int[n];
         for (int yy = 0; yy < hh; yy++) for (int xx = 0; xx < w; xx++) {
             int i = yy * w + xx; float best = v[i];
-            // épaississement : prend la valeur d'un voisin (croix) nettement plus claire, si c'est un trait
             if (xx > 0) { float q = v[i - 1]; if (q > best + .08f && q > .45f) best = q; }
             if (xx < w - 1) { float q = v[i + 1]; if (q > best + .08f && q > .45f) best = q; }
             if (yy > 0) { float q = v[i - w]; if (q > best + .08f && q > .45f) best = q; }
@@ -250,7 +266,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             java.util.List<String> p = u.getPathSegments();
             String id = p.get(0); int z = Integer.parseInt(p.get(1)), x = Integer.parseInt(p.get(2)), y = Integer.parseInt(p.get(3));
             String rd = u.getQueryParameter("r");
-            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb/" + id + "/" + z + "/" + x + "/" + y) : null;
+            File rf = "nb".equals(rd) ? new File(getCacheDir(), "rendu-nb2/" + id + "/" + z + "/" + x + "/" + y) : null;
             if (rf != null && rf.exists() && rf.length() > 0) { byte[] rb = java.nio.file.Files.readAllBytes(rf.toPath()); return new WebResourceResponse("image/png", null, new ByteArrayInputStream(rb)); }
             File f = tileFile(id, z, x, y);
             byte[] b;
